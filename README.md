@@ -1,0 +1,56 @@
+# Chess Review
+
+**Find out why you lose at chess.** Free game reviews, puzzles and opening practice for Chess.com and Lichess players.
+
+### [Try it: free-chess-review.pages.dev](https://free-chess-review.pages.dev)
+
+No sign-up and no password. Enter a public username, or paste a game. Stockfish runs in your own browser.
+
+![My report, showing accuracy by phase and the biggest leak](docs/report.png)
+
+## What it does
+
+- **Game review:** accuracy for both players, move labels, an evaluation graph, up to five engine lines, and a plain explanation of each mistake and the better move.
+- **My report:** looks across your recent games for your weakest phase, the mistake you repeat most compared with your opponents, time trouble, and winning positions you let slip.
+- **Which move?:** your own blunders as a quiz, with the move you played against the better one.
+- **Puzzles:** 16,811 rated puzzles from the Lichess open database, plus themes, a daily puzzle, Puzzle Sprint, and puzzles from your own mistakes.
+- **Openings:** 49 lines to learn with arrows, then from memory, then against Stockfish.
+- **Play and analyse:** five Stockfish levels, and a board for any PGN or FEN.
+
+![A blunder explained, with the better move shown on the board](docs/review.png)
+
+## Run it yourself
+
+You need [Node.js](https://nodejs.org). There is nothing to install and no build step.
+
+```sh
+npm start
+```
+
+Then open http://localhost:4173. On Windows you can double-click `Start Chess Review.bat` instead.
+
+Run the tests with `npm test`.
+
+The app is the `public/` folder. It is static, so any static host can serve it.
+
+## How it works
+
+- Games come straight from the public Chess.com and Lichess APIs to your browser.
+- Your games, reviews and progress are kept in your browser. This project has no server or database of its own. The live site counts visits with Cloudflare Web Analytics.
+- `public/js/review.js` holds the accuracy formula and move labels. Accuracy uses the formulas Lichess publishes, so numbers differ a little from Chess.com's.
+- `public/js/report-core.js` finds the causes of big mistakes and adds games up.
+- `public/js/explain.js` writes the explanations.
+
+Found a mistake explained badly? Please [open an issue](../../issues) with the game's PGN and the move.
+
+## Credits and licences
+
+This project is licensed under [GPL-3.0](LICENSE).
+
+- [Stockfish.js 19](https://github.com/nmrugg/stockfish.js), GPL-3.0, based on [Stockfish](https://github.com/official-stockfish/Stockfish). Its source is at those links.
+- [chess.js](https://github.com/jhlywa/chess.js), BSD-2-Clause.
+- Chess pieces by Cburnett and Rfc1394, adapted by shaack, CC BY-SA 3.0.
+- [Hanken Grotesk](https://github.com/marcologous/hanken-grotesk) typeface, SIL Open Font License.
+- Puzzles from the [Lichess open database](https://database.lichess.org/#puzzles) and opening names from [lichess-org/chess-openings](https://github.com/lichess-org/chess-openings), both CC0.
+
+Not affiliated with Chess.com or Lichess.

@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chess Review: free chess game analysis with Stockfish</title>
+<meta name="description" content="Free chess game review with Stockfish: accuracy, move labels, engine lines, eval graph, puzzles and opening practice.">
+<link rel="canonical" href="https://free-chess-review.pages.dev/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://free-chess-review.pages.dev/">
+<meta property="og:title" content="Find out why you lose at chess">
+<meta property="og:description" content="Connect your Chess.com or Lichess username and see what costs you games. Free reviews, puzzles and opening practice. No sign-up.">
+<meta property="og:image" content="https://free-chess-review.pages.dev/preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A chess board with a blunder marked and a better move shown">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' rx='3' fill='%231f5f8b'/><path d='M3 11l3-4 3 2 4-5' stroke='white' stroke-width='1.8' fill='none'/></svg>">
+<link rel="preconnect" href="https://api.chess.com" crossorigin>
+<meta name="theme-color" content="#1c5682">
+<link rel="preload" href="vendor/hanken-grotesk.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<link rel="modulepreload" href="js/app.js">
+<link rel="modulepreload" href="vendor/chess.js">
+<link rel="modulepreload" href="js/analysis.js">
+<link rel="modulepreload" href="js/board.js">
+<link rel="modulepreload" href="js/dom.js">
+<link rel="modulepreload" href="js/engine.js">
+<link rel="modulepreload" href="js/explain.js">
+<link rel="modulepreload" href="js/home.js">
+<link rel="modulepreload" href="js/import.js">
+<link rel="modulepreload" href="js/lines.js">
+<link rel="modulepreload" href="js/openings.js">
+<link rel="modulepreload" href="js/plan.js">
+<link rel="modulepreload" href="js/puzzle-core.js">
+<link rel="modulepreload" href="js/puzzles.js">
+<link rel="modulepreload" href="js/report.js">
+<link rel="modulepreload" href="js/report-core.js">
+<link rel="modulepreload" href="js/review.js">
+<link rel="modulepreload" href="js/records.js">
+<link rel="modulepreload" href="js/study.js">
+<link rel="modulepreload" href="js/trainer-core.js">
+</head>
+<body data-screen="home">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></symbol>
+  <symbol id="i-report" viewBox="0 0 24 24"><path d="M5 20v-7M12 20V4M19 20V9"/></symbol>
+  <symbol id="i-puzzles" viewBox="0 0 24 24"><path d="M4 8h5a2.5 2.5 0 1 1 4 0h5v4a2.5 2.5 0 1 1 0 4v4H4z"/></symbol>
+  <symbol id="i-openings" viewBox="0 0 24 24"><path d="M12 6.5C10 5 7 4.5 3.5 4.5v14c3.5 0 6.5.5 8.5 2 2-1.5 5-2 8.5-2v-14C17 4.5 14 5 12 6.5zM12 6.5v14"/></symbol>
+  <symbol id="i-analysis" viewBox="0 0 24 24"><path d="M4 4h16v16H4zM4 12h16M12 4v16"/><path d="M4 4h8v8H4zM12 12h8v8h-8z" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-start" viewBox="0 0 24 24"><path d="M6 5v14M18 5l-8 7 8 7"/></symbol>
+  <symbol id="i-prev" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
+  <symbol id="i-end" viewBox="0 0 24 24"><path d="M18 5v14M6 5l8 7-8 7"/></symbol>
+  <symbol id="i-flip" viewBox="0 0 24 24"><path d="M8 20V5M4 9l4-4 4 4M16 4v15M12 15l4 4 4-4"/></symbol>
+</svg>
+<nav id="nav" aria-label="Main">
+  <svg class="mark" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 12l3.5-5 3.5 2.5L14 3"/></svg>
+  <button type="button" data-nav="home" aria-current="page"><svg class="i" aria-hidden="true"><use href="#i-home"/></svg><span>Games</span></button>
+  <button type="button" data-nav="report"><svg class="i" aria-hidden="true"><use href="#i-report"/></svg><span>Report</span></button>
+  <button type="button" data-nav="puzzles"><svg class="i" aria-hidden="true"><use href="#i-puzzles"/></svg><span>Puzzles</span></button>
+  <button type="button" data-nav="openings"><svg class="i" aria-hidden="true"><use href="#i-openings"/></svg><span>Openings</span></button>
+  <button type="button" data-nav="analysis"><svg class="i" aria-hidden="true"><use href="#i-analysis"/></svg><span>Board</span></button>
+</nav>
+<main id="home">
+  <div class="hero">
+    <div class="intro">
+      <h1>Review your chess games</h1>
+      <p class="lede">Stockfish checks every move on your own device. No sign-up, no daily limit.</p>
+      <section aria-labelledby="accounts-title">
+        <h2 id="accounts-title">Your chess accounts</h2>
+        <p class="support tip" hidden><a class="coffee" target="_blank" rel="noopener">☕ Buy me a coffee</a></p>
+        <ul id="account-list"></ul>
+        <button type="button" id="add-account" class="link" hidden>Add another account</button>
+        <form id="connect-form">
+          <div class="row">
+            <select id="site" aria-label="Chess site">
+              <option value="chesscom">Chess.com</option>
+              <option value="lichess">Lichess</option>
+            </select>
+            <input id="username" aria-label="Username" placeholder="Username" autocomplete="off" autocapitalize="none" spellcheck="false" required>
+            <button id="connect" class="primary">Connect</button>
+          </div>
+          <p class="hint">Only your public username is needed. Never enter your chess password here.</p>
+          <p id="connect-status" role="status"></p>
+        </form>
+      </section>
+    </div>
+    <section class="spot" aria-labelledby="spot-title">
+      <div id="spot-board"></div>
+      <div class="spot-text">
+        <h2 id="spot-title"></h2>
+        <p id="spot-note"></p>
+        <button type="button" id="spot-open"></button>
+      </div>
+    </section>
+  </div>
+
+  <section class="rank" aria-label="Train">
+    <button type="button" id="home-report" class="sq"><b>My report</b> <small>What costs you the most</small><svg viewBox="0 0 40 40" aria-hidden="true"><use href="vendor/pieces.svg#wk"/></svg></button>
+    <button type="button" id="home-choice" class="sq"><b>Which move?</b> <small>Two moves, one is right</small><svg viewBox="0 0 40 40" aria-hidden="true"><use href="vendor/pieces.svg#bb"/></svg></button>
+    <button type="button" id="home-rated" class="sq"><b>Solve puzzles</b> <small>At your level</small><svg viewBox="0 0 40 40" aria-hidden="true"><use href="vendor/pieces.svg#wn"/></svg></button>
+    <button type="button" id="home-rush" class="sq"><b>Puzzle Sprint</b> <small>Three misses end it</small><svg viewBox="0 0 40 40" aria-hidden="true"><use href="vendor/pieces.svg#bq"/></svg></button>
+    <button type="button" id="home-daily" class="sq"><b>Daily puzzle</b> <small>A new one every day</small><svg viewBox="0 0 40 40" aria-hidden="true"><use href="vendor/pieces.svg#wr"/></svg></button>
+    <button type="button" id="home-mine" class="sq"><b>My mistakes</b> <small>From your own games</small><svg viewBox="0 0 40 40" aria-hidden="true"><use href="vendor/pieces.svg#bp"/></svg></button>
+    <button type="button" id="home-openings" class="sq"><b>Practise openings</b> <small>Learn lines by heart</small><svg viewBox="0 0 40 40" aria-hidden="true"><use href="vendor/pieces.svg#wp"/></svg></button>
+    <button type="button" id="home-play" class="sq"><b>Play Stockfish</b> <small>Five levels</small><svg viewBox="0 0 40 40" aria-hidden="true"><use href="vendor/pieces.svg#bk"/></svg></button>
+  </section>
+
+  <div class="lower">
+  <section id="games-section" aria-labelledby="games-title" hidden>
+    <div class="row title-row">
+      <h2 id="games-title">Your games</h2>
+      <button type="button" id="refresh" class="link">Refresh</button>
+      <div class="row filters">
+        <select id="filter-account" aria-label="Account"></select>
+        <select id="filter-speed" aria-label="Time control">
+          <option value="">All time controls</option><option value="rapid">Rapid</option><option value="blitz">Blitz</option><option value="bullet">Bullet</option><option value="daily">Daily</option>
+        </select>
+        <select id="filter-result" aria-label="Result">
+          <option value="">All results</option><option value="lost">Losses</option><option value="won">Wins</option><option value="drew">Draws</option>
+        </select>
+      </div>
+    </div>
+    <ul id="games" class="game-list"></ul>
+    <p id="games-status" role="status"></p>
+    <button type="button" id="more" hidden>Load older games</button>
+  </section>
+
+  <section id="other" aria-labelledby="other-title">
+    <div class="other-start">
+      <h2 id="other-title">Analyse something else</h2>
+      <div class="row">
+        <button type="button" id="analysis">Open analysis board</button>
+        <button type="button" id="sample">Try a sample game</button>
+      </div>
+      <p class="depth-row">
+        <label for="depth">Review strength</label>
+        <select id="depth">
+          <option value="12">Quick</option>
+          <option value="15">Standard</option>
+          <option value="18">Deep (slower)</option>
+        </select>
+      </p>
+      <p class="hint"><button type="button" id="home-premium" class="link">Free and Premium</button></p>
+    </div>
+    <details id="paste">
+      <summary>Paste a PGN or a FEN</summary>
+      <form id="paste-form">
+        <textarea id="pgn" rows="6" aria-label="PGN or FEN" spellcheck="false" placeholder="1. e4 e5 2. Nf3 Nc6 …"></textarea>
+        <div class="row">
+          <button class="primary">Open</button>
+          <button type="button" id="pick-file">Choose a .pgn file</button>
+          <input type="file" id="file" accept=".pgn,.txt" hidden>
+        </div>
+      </form>
+      <p id="paste-status" role="status"></p>
+      <ul id="pasted" class="game-list"></ul>
+    </details>
+  </section>
+  </div>
+  <footer>Engine: <a href="https://github.com/nmrugg/stockfish.js">Stockfish.js 19</a> (GPL-3.0). Puzzles from the <a href="https://database.lichess.org/#puzzles">Lichess open database</a>. Not affiliated with Chess.com or Lichess.<span class="support" hidden> <a target="_blank" rel="noopener">Support this site</a></span></footer>
+</main>
+
+<main id="review" hidden>
+  <section class="table" aria-label="Board">
+    <div class="player" id="player-top"></div>
+    <div class="board-row">
+      <div id="eval-bar" class="eval-bar"><div id="eval-fill" class="eval-fill"></div><span id="eval-text" class="eval-text"></span></div>
+      <div id="board" class="board-box"></div>
+    </div>
+    <div class="player" id="player-bottom"></div>
+    <nav class="controls" aria-label="Moves">
+      <button type="button" data-go="start" aria-label="First move"><svg class="i" aria-hidden="true"><use href="#i-start"/></svg></button>
+      <button type="button" data-go="prev" aria-label="Previous move"><svg class="i" aria-hidden="true"><use href="#i-prev"/></svg></button>
+      <button type="button" data-go="next" aria-label="Next move"><svg class="i" aria-hidden="true"><use href="#i-next"/></svg></button>
+      <button type="button" data-go="end" aria-label="Last move"><svg class="i" aria-hidden="true"><use href="#i-end"/></svg></button>
+      <button type="button" data-go="flip"><svg class="i" aria-hidden="true"><use href="#i-flip"/></svg>Flip</button>
+    </nav>
+  </section>
+  <aside class="panel">
+    <header class="panel-head">
+      <button type="button" id="back" class="back"><svg class="i" aria-hidden="true"><use href="#i-prev"/></svg>Back</button>
+      <span id="opening"></span>
+    </header>
+    <div id="progress" hidden>
+      <div class="row"><span id="progress-text" role="status"></span><button type="button" id="cancel" class="link">Stop</button></div>
+      <progress id="progress-bar" max="1" value="0"></progress>
+    </div>
+    <div id="graph" hidden></div>
+    <div id="coach"></div>
+    <div id="tabs" class="tabs" role="group" aria-label="Parts of the review">
+      <button type="button" data-tab="summary">Summary</button>
+      <button type="button" data-tab="opening">Opening</button>
+      <button type="button" data-tab="middlegame">Middlegame</button>
+      <button type="button" data-tab="endgame">Endgame</button>
+      <button type="button" data-tab="moves">Moves</button>
+    </div>
+    <div class="pane" id="pane-summary">
+      <p id="waiting" class="hint">Your results appear here as soon as Stockfish has looked at every move.</p>
+      <div id="accuracy" hidden></div>
+      <div id="next-step"></div>
+      <table id="phases" hidden></table>
+      <table id="counts" hidden></table>
+    </div>
+    <div class="pane" id="pane-phase" hidden></div>
+    <div class="pane" id="pane-moves" hidden>
+      <section id="lines-box" aria-label="Engine lines">
+        <div class="row engine-row">
+          <label class="switch"><input type="checkbox" id="live"> Engine</label>
+          <label class="switch"><input type="checkbox" id="show-arrow"> Best move</label>
+          <label class="switch">Lines <select id="line-count"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></label>
+          <span id="live-depth"></span>
+        </div>
+        <div id="lines"></div>
+      </section>
+      <ol id="moves"></ol>
+    </div>
+  </aside>
+</main>
+<main id="openings" hidden>
+  <section class="table" aria-label="Opening board">
+    <div class="board-row">
+      <div id="op-eval" class="eval-bar off"><div class="eval-fill"></div><span class="eval-text"></span></div>
+      <div id="op-board" class="board-box"></div>
+    </div>
+    <nav class="controls" aria-label="Moves">
+      <button type="button" data-op="start" aria-label="First move"><svg class="i" aria-hidden="true"><use href="#i-start"/></svg></button>
+      <button type="button" data-op="prev" aria-label="Previous move"><svg class="i" aria-hidden="true"><use href="#i-prev"/></svg></button>
+      <button type="button" data-op="next" aria-label="Next move"><svg class="i" aria-hidden="true"><use href="#i-next"/></svg></button>
+      <button type="button" data-op="end" aria-label="Latest move"><svg class="i" aria-hidden="true"><use href="#i-end"/></svg></button>
+      <button type="button" data-op="flip"><svg class="i" aria-hidden="true"><use href="#i-flip"/></svg>Flip</button>
+    </nav>
+  </section>
+  <aside class="panel">
+    <header class="panel-head">
+      <button type="button" id="openings-back" class="back"><svg class="i" aria-hidden="true"><use href="#i-prev"/></svg>Back</button>
+      <b>Openings</b>
+    </header>
+    <div id="op-box"></div>
+    <div id="op-moves" class="line-moves" role="group" aria-label="Moves so far"></div>
+  </aside>
+</main>
+<main id="report" class="page" hidden>
+  <button type="button" id="report-back" class="back"><svg class="i" aria-hidden="true"><use href="#i-prev"/></svg>Back</button>
+  <div class="row title-row">
+    <h1>My report</h1>
+    <div class="row"><select id="report-size" aria-label="How many games"></select>
+    <select id="report-speed" aria-label="Time control">
+      <option value="">All time controls</option><option value="rapid">Rapid</option><option value="blitz">Blitz</option><option value="bullet">Bullet</option><option value="daily">Daily</option>
+    </select></div>
+  </div>
+  <div id="report-progress">
+    <div class="row title-row"><p id="report-status" role="status"></p><button type="button" id="report-stop" class="link" hidden>Stop</button></div>
+    <progress id="report-bar" value="0" hidden></progress>
+    <button type="button" id="report-fresh" hidden></button>
+  </div>
+  <div id="report-tabs" class="tabs" role="group" aria-label="Parts of the report" hidden>
+    <button type="button" data-report="overview">Overview</button>
+    <button type="button" data-report="openings">Openings</button>
+    <button type="button" data-report="middlegame">Middlegame</button>
+    <button type="button" data-report="endgame">Endgame</button>
+  </div>
+  <div id="report-body"></div>
+</main>
+<main id="study" hidden>
+  <section class="table" aria-label="Training board">
+    <div id="study-board" class="board-box"></div>
+  </section>
+  <aside class="panel">
+    <header class="panel-head">
+      <button type="button" id="study-back" class="back"><svg class="i" aria-hidden="true"><use href="#i-prev"/></svg>Back</button>
+      <b id="study-title"></b>
+    </header>
+    <div id="study-box"></div>
+  </aside>
+</main>
+<main id="premium" class="page" hidden>
+  <button type="button" id="premium-back" class="back"><svg class="i" aria-hidden="true"><use href="#i-prev"/></svg>Back</button>
+  <h1>Free and Premium</h1>
+  <p class="lede">Reviewing games stays free, with no daily limit. Premium is for training on what your own games show.</p>
+  <table class="facts">
+    <thead><tr><td></td><th scope="col">Free</th><th scope="col">Premium</th></tr></thead>
+    <tbody id="premium-rows"></tbody>
+  </table>
+  <p id="premium-state" role="status"></p>
+  <button type="button" id="premium-switch"></button>
+</main>
+<main id="puzzles" hidden>
+  <section class="table" aria-label="Puzzle board">
+    <div id="puzzle-board" class="board-box"></div>
+  </section>
+  <aside class="panel">
+    <header class="panel-head">
+      <button type="button" id="puzzles-back" class="back"><svg class="i" aria-hidden="true"><use href="#i-prev"/></svg>Back</button>
+      <b>Puzzles</b>
+    </header>
+    <div id="puzzle-modes" role="group" aria-label="Puzzle type"></div>
+    <label id="theme-row" class="row" hidden>Theme <select id="puzzle-theme"></select></label>
+    <div id="puzzle-figures"></div>
+    <div id="puzzle-box"></div>
+  </aside>
+</main>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

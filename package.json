@@ -1,0 +1,13 @@
+{
+  "name": "chess-review",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Free game review: chess.com and Lichess import, Stockfish in the browser",
+  "license": "GPL-3.0-only",
+  "scripts": {
+    "start": "node serve.mjs",
+    "test": "node --test",
+    "openings": "node scripts/build-openings.mjs"
+  }
+}

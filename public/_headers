@@ -1,0 +1,4 @@
+# Cloudflare Pages. The engine files carry their version in the name, so browsers can keep them.
+/vendor/stockfish-19-lite-single.*
+  ! Cache-Control
+  Cache-Control: public, max-age=31536000, immutable

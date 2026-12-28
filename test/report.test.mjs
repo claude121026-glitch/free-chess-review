@@ -1,0 +1,71 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { parsePgn } from '../public/js/import.js';
+import { scanGame } from '../public/js/analysis.js';
+import { materialSwing, reviewGame, toUci } from '../public/js/review.js';
+import { doubtful, planFor, studyGame, summarise } from '../public/js/report-core.js';
+
+const PGN = `[White "me"]
+[Black "you"]
+[Result "0-1"]
+[TimeControl "100+0"]
+[Termination "you won on time"]
+
+1. e4 {[%clk 0:01:30]} e5 {[%clk 0:01:40]} 2. Qh5 {[%clk 0:00:09]} Nc6 {[%clk 0:01:39]} 3. Qxf7+ {[%clk 0:00:08]} Kxf7 {[%clk 0:01:38]} 0-1`;
+const game = { ...parsePgn(PGN), id: 'g1', mine: 'w', result: '0-1' };
+/** Scores by position, best moves as played unless given. */
+const evalsOf = (cps, best = {}) => cps.map((cp, i) => ({ depth: 9, lines: [{ cp, pv: [best[i] ?? (game.moves[i] ? toUci(game.moves[i]) : 'g8f6')] }] }));
+
+test('a studied game keeps causes, time trouble and lost wins', () => {
+  // White is winning before throwing the queen away on f7.
+  const evals = evalsOf([20, 20, 30, 20, 600, -900, -900], { 4: 'f1c4', 5: 'e8f7' });
+  evals[3].lines[0].pv = ['g7g6'];
+  const g = studyGame(game, reviewGame(game.moves, evals), evals);
+  assert.equal(g.result, 'lost');
+  assert.deepEqual(g.me.slips.map(s => [s.i, s.cause, s.best]), [[4, 'hung', 'Bc4']]);
+  assert.equal(g.them.slips.length, 1);
+  assert.equal(g.flagged, true);
+  // The queen was lost with 9 of 100 seconds left.
+  assert.deepEqual(g.clock, { calm: [2, 0], low: [1, 1] });
+  assert.equal(g.me.ahead, null, 'one good position is not yet a winning game');
+  const long = evalsOf([600, 600, 600, 600, 600, -900, -900], { 4: 'f1c4' });
+  assert.deepEqual(studyGame(game, reviewGame(game.moves, long), long).me.ahead, { won: false, last: 4 });
+});
+
+test('a report adds games up and ranks causes by what they cost', () => {
+  const slip = (cause, loss) => ({ i: 30, cause, loss, san: 'x', best: 'y' });
+  const one = (id, slips, more = {}) => ({ id, mine: 'w', opening: 'Italian Game', result: 'lost', me: { accuracy: 60, ahead: null, slips }, them: { accuracy: 70, ahead: { won: true, last: 9 }, slips: [] },
+    early: [{ i: 6, key: 'k', san: 'd3', best: 'O-O', loss: 6 }], after: 40, clock: null, flagged: false, ...more });
+  const r = summarise([one('a', [slip('hung', 12), slip('hung', 12)]), one('b', [slip('mate', 40)], { result: 'won', me: { accuracy: 80, ahead: { won: true, last: 8 }, slips: [slip('mate', 40)] } })]);
+  assert.deepEqual(r.causes.slice(0, 2).map(c => [c.id, c.me, c.cost]), [['hung', 2, 24], ['mate', 1, 40]]);
+  assert.equal(r.leak.id, 'hung', 'the leak is what happens most beyond the opponents');
+  assert.equal(r.me.accuracy, 70);
+  assert.deepEqual([r.me.kept, r.me.ahead, r.them.ahead, r.thrown.length], [1, 1, 2, 0]);
+  assert.deepEqual(r.repeats.map(x => [x.san, x.times]), [['d3', 2]]);
+  assert.deepEqual(r.openings.map(o => [o.name, o.games, o.score, o.after]), [['Italian Game', 2, 50, 40]]);
+  assert.equal(r.clock, null);
+  assert.deepEqual(planFor(r, 3).map(t => [t.id, t.goal]), [['mine', 3], ['theme', 8], ['line', 2]]);
+});
+
+test('scanning checks doubtful moves deeper, both ends, once', async () => {
+  const quick = [20, 20, 30, 20, 20, -900, -900], asked = [];
+  const pool = { async run(groups, done) {
+    for (const job of groups.flat()) {
+      const deep = job.go.startsWith('depth 13');
+      if (deep) asked.push(job.i);
+      done(job, { depth: deep ? 13 : 9, lines: [{ cp: /searchmoves/.test(job.go) ? -50 : quick[job.i], pv: [job.i === 4 ? 'f1c4' : game.moves[job.i] ? toUci(game.moves[job.i]) : 'g8f6'] }] });
+    }
+  } };
+  const evals = await scanGame({ game, pool });
+  assert.deepEqual(asked, [5, 4]);
+  assert.equal(evals[4].lines.length, 2, 'the big mistake gets a second choice');
+  assert.deepEqual(doubtful(game.moves, evals, new Set([4, 5])), []);
+});
+
+test('material is counted along an engine line, ignoring half-finished exchanges', () => {
+  const fen = 'r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 0 1';
+  assert.equal(materialSwing(fen, ['f3e5', 'c6e5'], 'w'), 0, 'pawn taken, knight lost: the counts disagree');
+  assert.equal(materialSwing(fen, ['f3e5', 'c6e5', 'e1g1'], 'w'), -2);
+  assert.equal(materialSwing(fen, ['f3e5', 'c6e5', 'e1g1'], 'b'), 2);
+  assert.equal(materialSwing(fen, [], 'w'), 0);
+});
