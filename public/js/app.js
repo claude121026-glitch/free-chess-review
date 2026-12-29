@@ -651,8 +651,20 @@ function scrub(e) {
   const ply = Math.max(0, Math.min(n, Math.round((e.clientX - r.left) / r.width * n)));
   if (ply !== S.ply || S.variation.length) go(ply);
 }
-$('graph').onpointerdown = e => { $('graph').setPointerCapture(e.pointerId); scrub(e); };
-$('graph').onpointermove = e => { if (e.buttons) scrub(e); };
+// A finger that lands on the graph may only want to scroll the page, so it picks a move by tapping or moving sideways.
+let finger = null;
+$('graph').onpointerdown = e => {
+  $('graph').setPointerCapture(e.pointerId);
+  if (e.pointerType === 'touch') finger = e.clientX;
+  else scrub(e);
+};
+$('graph').onpointermove = e => {
+  if (finger != null && Math.abs(e.clientX - finger) < 8) return;
+  finger = null;
+  if (e.buttons) scrub(e);
+};
+$('graph').onpointerup = e => { if (finger != null) scrub(e); finger = null; };
+$('graph').onpointercancel = () => { finger = null; };
 window.addEventListener('resize', () => { if (S) markCurrentMove(); });
 
 const settings = store.get('engine', { live: true, arrow: true, lines: 3 });
