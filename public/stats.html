@@ -21,11 +21,16 @@
   <div id="totals" class="wide"></div>
   <section id="people" hidden><h2>People who shared their username</h2><div id="names" class="wide"></div>
     <p class="hint">Only people who ticked the box are here. Nobody checks that a name is really theirs. A name goes when its owner takes it back, or after a year without a report.</p></section>
+  <section id="results" hidden><h2>What reports show</h2>
+    <select id="level" aria-label="Players"></select>
+    <p id="base"></p><div id="found"></div>
+    <p class="hint">Totals of players who left the box under their report ticked, with at most 10 games from each report. No names or games are kept, so this can't show who made which mistake.</p></section>
   <section id="by-day" hidden><h2>Day by day</h2><div id="days" class="wide"></div></section>
   <p class="hint" id="note" hidden>A person here is one browser. The same person on a phone and a laptop counts twice, and so does someone who clears their browser. This browser is no longer counted.</p>
 </main>
 <script type="module">
   import { $, el, store } from './js/dom.js';
+  import { CAUSES, PHASES } from './js/report-core.js';
   const ROWS = [['new', 'New people'], ['active', 'People who used it'], ['connect', 'Accounts connected'], ['review', 'Games reviewed'],
     ['report', 'Reports made'], ['puzzle', 'Puzzles solved'], ['line', 'Opening lines finished'], ['share', 'Reports shared']];
   const table = (head, rows) => el('table', { className: 'facts' },
@@ -44,6 +49,34 @@
     $('people').hidden = false;
   }
 
+  let totals = [];
+  async function results(key) {
+    const res = await fetch('api/totals', { headers: { Authorization: `Bearer ${key}` } }).catch(() => null);
+    totals = res?.ok ? await res.json() : [];
+    const groups = [...new Set(totals.map(t => `${t.site} ${t.level}`))].map(g => g.split(' ')).sort((a, b) => a[0].localeCompare(b[0]) || a[1] - b[1]);
+    $('level').replaceChildren(el('option', { value: '', textContent: 'Everyone' }),
+      ...groups.map(([site, from]) => el('option', { value: `${site} ${from}`, textContent: `${SITE[site][0]}, rated ${from} to ${+from + 199}` })));
+    $('level').hidden = !groups.length;
+    drawResults(res?.ok);
+    $('results').hidden = false;
+  }
+
+  function drawResults(loaded = true) {
+    const picked = $('level').value, sums = {};
+    for (const t of totals) if (!picked || picked === `${t.site} ${t.level}`) sums[t.id] = (sums[t.id] ?? 0) + t.n;
+    const n = id => sums[id] ?? 0, games = n('games');
+    const per = (part, whole, times) => whole ? (times * part / whole).toFixed(1) : '–', tab = (title, ...t) => [el('h3', { textContent: title }), el('div', { className: 'wide' }, table(...t))];
+    $('base').textContent = !loaded ? "The results couldn't be loaded. Try again in a minute." : !games ? 'No results yet.' : `From ${games.toLocaleString('en-IN')} games. ${games < 200 ? 'That is still few, so expect these numbers to move.' : ''}`;
+    if (!games) return $('found').replaceChildren();
+    const openings = Object.keys(sums).filter(id => id.startsWith('played:')).sort((a, b) => sums[b] - sums[a]).slice(0, 15);
+    $('found').replaceChildren(
+      ...tab('Big mistakes in 10 games', ['Players', 'Opponents'], Object.keys(CAUSES).sort((a, b) => n(`me:${b}`) - n(`me:${a}`)).map(id => [CAUSES[id].label, per(n(`me:${id}`), games, 10), per(n(`them:${id}`), games, 10)])),
+      ...tab('Accuracy', ['Players', 'Opponents'], PHASES.map(id => [id[0].toUpperCase() + id.slice(1), per(n(`mine:${id}`), n(`phase:${id}`), 1), per(n(`theirs:${id}`), n(`phase:${id}`), 1)])),
+      ...tab('Big mistakes in 100 moves', ['Mistakes'], [['With time left', per(n('calm:slips'), n('calm:moves'), 100)], ['Short of time', per(n('low:slips'), n('low:moves'), 100)]]),
+      ...tab('Openings played most', ['Games', 'Score'], openings.map(id => { const [, side, name] = id.split(':'); return [`${name} (${side === 'w' ? 'White' : 'Black'})`, sums[id], `${Math.round(50 * n(`points:${side}:${name}`) / sums[id])}%`]; })));
+  }
+  $('level').onchange = () => drawResults();
+
   async function load() {
     const key = location.hash.slice(1) || store.get('statsKey', '');
     const res = key && await fetch('api/count', { headers: { Authorization: `Bearer ${key}` } }).catch(() => null);
@@ -52,6 +85,7 @@
     store.set('statsKey', key); // so the key can leave the address bar
     history.replaceState(null, '', location.pathname);
     names(key);
+    results(key);
     const { today, uses } = await res.json();
     const sum = (id, from) => uses.reduce((t, u) => t + (u.id === id && u.day >= from ? u.n : 0), 0).toLocaleString('en-IN');
     // Someone who comes back is 'active' again each day, so those can only be added up per day.

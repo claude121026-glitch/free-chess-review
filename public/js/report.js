@@ -12,6 +12,7 @@ import { openingsTab, phaseTab, phaseTiles } from './study.js';
 import { reviewGame } from './review.js';
 import { STARTS, tellSetup } from './setup.js';
 import { cardFor, shareReport } from './share.js';
+import { addTotals, shareTotals, sharesTotals } from './totals.js';
 
 const MIN = 5;    // games needed before patterns mean anything
 const FEW = 10;   // new games that join a report without asking
@@ -97,7 +98,7 @@ const minutes = ms => { const m = Math.round(ms / 60000); return m < 1 ? 'less t
 
 async function study() {
   if (run) return;
-  const r = run = { stopped: false }, todo = missing(), times = [];
+  const r = run = { stopped: false }, todo = missing(), times = [], found = [];
   draw();
   try {
     for (const [n, g] of todo.entries()) {
@@ -112,6 +113,7 @@ async function study() {
         const review = reviewGame(game.moves, evals, book);
         collectMistakes(game, review, evals, n > 0 && todo.length > FEW);
         record = studyGame(game, review, evals);
+        if (g.account) found.push({ site: g.account.site, rating: (isBlack(g) ? g.black : g.white).rating, record });
         times.push(Date.now() - began);
         if (times.length > 20) times.shift();
         if (times.length >= 3) store.set('pace', times.reduce((a, b) => a + b, 0) / times.length);
@@ -122,7 +124,7 @@ async function study() {
       if (r.stopped) return;
     }
     progress('');
-    if (todo.length) { count('report'); madeReport(); }
+    if (todo.length) { count('report'); madeReport(); addTotals(found); }
   } catch (e) {
     if (r.stopped) return;
     app.dropPool();
@@ -326,6 +328,8 @@ export function initReport(actions) {
   document.querySelectorAll('[data-report]').forEach(b => { b.onclick = () => showTab(b.dataset.report); });
   $('report-speed').onchange = () => openReport();
   $('report-fresh').onclick = draw;
+  $('share-totals').checked = sharesTotals();
+  $('share-totals').onchange = e => shareTotals(e.target.checked);
   $('report-size').onchange = e => {
     const n = +e.target.value;
     if (n > FREE_GAMES) store.set('reportSize', n);

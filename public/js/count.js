@@ -11,8 +11,11 @@ function firsts() {
   return last ? ['active'] : ['new', 'active'];
 }
 
-/** `id` is 'connect', 'review', 'report', 'puzzle', 'line' or 'share'. The owner's browsers are left out (see stats.html). */
+/** Is this visitor counted? The owner's browsers are left out (see stats.html), and so are copies of the site on localhost. */
+export const counted = () => location.hostname !== 'localhost' && !navigator.webdriver && !store.get('uncounted', false);
+
+/** `id` is 'connect', 'review', 'report', 'puzzle', 'line' or 'share'. */
 export function count(id) {
-  if (location.hostname === 'localhost' || navigator.webdriver || store.get('uncounted', false)) return;
+  if (!counted()) return;
   fetch(new URL('../api/count', import.meta.url), { method: 'POST', body: [id, ...firsts()].join(' '), keepalive: true }).catch(() => {});
 }

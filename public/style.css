@@ -80,6 +80,7 @@ h2 { font-size: 1.3rem; font-weight: 700; line-height: 1.2; letter-spacing: -.01
 #account-list li { display: flex; align-items: center; gap: .9rem; padding: .75rem 0; border-top: 1px solid rgb(255 255 255 / .22); }
 .tick { display: flex; gap: .6rem; align-items: flex-start; font-size: .9rem; color: var(--on-field-2); cursor: pointer; }
 .tick input { flex: none; width: 1.25rem; height: 1.25rem; margin: .05rem 0 0; accent-color: var(--mark); cursor: pointer; }
+#report-totals { color: var(--muted); max-width: 44rem; margin-top: 2rem; }
 .sharing { font-size: .9rem; color: var(--on-field-2); }
 .avatar { width: 3rem; height: 3rem; flex: none; border-radius: 8px; object-fit: cover; display: grid; place-items: center; background: #fff; color: #1c5682; font-weight: 750; font-size: 1.35rem; }
 .account { flex: 1; min-width: 0; }
@@ -299,7 +300,7 @@ progress::-moz-progress-bar { background: var(--mark); }
 #accuracy div + div { text-align: right; grid-template-columns: minmax(0, 1fr) auto; }
 #accuracy div + div small { order: -1; }
 #accuracy div + div span { order: -2; }
-#graph { position: relative; height: 5.5rem; background: var(--ev-black); border-radius: 6px; box-shadow: 0 0 0 1px var(--line); cursor: pointer; touch-action: none; }
+#graph { position: relative; height: 5.5rem; background: var(--ev-black); border-radius: 6px; box-shadow: 0 0 0 1px var(--line); cursor: pointer; touch-action: pan-y; }
 #graph svg { width: 100%; height: 100%; display: block; border-radius: 6px; }
 .area { fill: var(--ev-white); }
 .mid { stroke: #8b989e; stroke-width: 1; vector-effect: non-scaling-stroke; stroke-dasharray: 3 3; }
