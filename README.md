@@ -1,6 +1,6 @@
 # Chess Review
 
-**Find out why you lose at chess.** Free game reviews, puzzles and opening practice for Chess.com and Lichess players.
+**Find out why you lose at chess.** Free game analysis, puzzles and opening practice for Chess.com and Lichess players.
 
 ### [Try it: free-chess-review.pages.dev](https://free-chess-review.pages.dev)
 
@@ -10,7 +10,7 @@ No sign-up and no password. Enter a public username, or paste a game. Stockfish 
 
 ## What it does
 
-- **Game review:** accuracy for both players, move labels, an evaluation graph, up to five engine lines, and a plain explanation of each mistake and the better move.
+- **Game analysis:** accuracy for both players, move labels, an evaluation graph, up to five engine lines, and a plain explanation of each mistake and the better move.
 - **My report:** looks across your recent games for your weakest phase, the mistake you repeat most compared with your opponents, how losing material starts, time trouble, and winning positions you let slip.
 - **Which move?:** your own blunders as a quiz, with the move you played against the better one.
 - **Puzzles:** 16,811 rated puzzles from the Lichess open database, plus themes, a daily puzzle, Puzzle Sprint, and puzzles from your own mistakes.

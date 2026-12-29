@@ -208,7 +208,7 @@ function row(g, accuracy) {
   return el('li', {}, el('button', { type: 'button', onclick: () => openGame(g), className: how ? '' : 'plain' }, tile,
     el('span', { className: 'names' }, who('white', 0), who('black', 1)),
     el('span', { className: 'meta' }, g.speed && el('span', { className: 'speed', textContent: g.speed }), date,
-      accuracy && el('span', { className: 'reviewed', textContent: 'Reviewed' }))));
+      accuracy && el('span', { className: 'reviewed', textContent: 'Analysed' }))));
 }
 
 /* ---------- The board at the top: the latest game, or a famous one ---------- */
@@ -233,10 +233,10 @@ function drawSpot() {
   };
   if (game) {
     const them = isBlack(g) ? g.white : g.black;
-    show(game, game.moves.length, isBlack(g), 'Your latest game', `${SAID[outcome(g)]} against ${them.name} in ${Math.ceil(game.moves.length / 2)} moves.`, 'Review it', () => openGame(g));
+    show(game, game.moves.length, isBlack(g), 'Your latest game', `${SAID[outcome(g)]} against ${them.name} in ${Math.ceil(game.moves.length / 2)} moves.`, 'Analyse it', () => openGame(g));
     return spot.setBadge(null);
   }
-  const famous = parsePgn(SAMPLE), last = show(famous, 31, false, 'Qb8+ is brilliant', 'Paul Morphy gives up his queen, and mates on the next move. Paris, 1858.', 'See this game reviewed', () => open(famous, false, 31));
+  const famous = parsePgn(SAMPLE), last = show(famous, 31, false, 'Qb8+ is brilliant', 'Paul Morphy gives up his queen, and mates on the next move. Paris, 1858.', 'See this game analysed', () => open(famous, false, 31));
   spot.setBadge({ square: last.to, cls: 'brilliant', glyph: '!!' });
 }
 

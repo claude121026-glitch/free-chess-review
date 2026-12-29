@@ -346,11 +346,11 @@ function drawGame(box) {
     box.append(say);
   }
   const started = g.chess.history().length > 0;
-  if (g.over) box.append(row(button('Review this game', reviewIt, 'primary'), button('Play again', () => startGame(g.start, g.side, g.from))));
+  if (g.over) box.append(row(button('Analyse this game', reviewIt, 'primary'), button('Play again', () => startGame(g.start, g.side, g.from))));
   box.append(row(
     g.over ? '' : disable(button('Hint', () => { g.hint = true; render(); }), g.thinking || !g.before || g.hint),
     disable(button('Take back', takeBack), !canTakeBack()),
-    g.over ? '' : disable(button('Review so far', reviewIt), g.thinking || !started),
+    g.over ? '' : disable(button('Analyse so far', reviewIt), g.thinking || !started),
     g.over ? '' : button('Restart', () => startGame(g.start, g.side, g.from)),
     g.start.length ? '' : button(`Play ${colour(g.side === 'w' ? 'b' : 'w')}`, () => playFrom(g.side === 'w' ? 'b' : 'w')),
     button('All lines', openList)));

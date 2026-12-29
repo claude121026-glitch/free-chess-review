@@ -309,7 +309,7 @@ function trend(records) {
 
 const scope = r => el('div', { className: 'scope' }, !isPremium() ? upsell(`This covers your last ${r.games} games. Premium looks at the last 100 to 500, which shows habits more reliably.`)
   : games.length < limits().games ? line(`You asked for ${limits().games} games. ${games.length} were found, and all of them are included.`, 'hint') : '',
-  line('The report uses a quicker look than a full review, so single moves can be judged a little differently there.', 'hint'));
+  line('The report uses a quicker look than a full analysis, so single moves can be judged a little differently there.', 'hint'));
 
 export function showTab(name) {
   tab = name;

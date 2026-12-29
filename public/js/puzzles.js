@@ -369,8 +369,8 @@ function drawEmpty(box) {
   if (mode === 'choice' && mistakes().length) return box.append(line("That's today's free positions done. They start again tomorrow."), upsell('Premium has no daily limit.'));
   if (mode === 'mine' && unsolved().length) return box.append(line("That's the set done."), row(button('More of my mistakes', next, 'primary')));
   if (mode !== 'mine' && mode !== 'choice') return box.append(line('Loading…'));
-  box.append(line(mistakes().length ? 'You have solved all your saved mistakes. Review more games to add new ones.'
-    : 'No mistakes saved yet. Connect your account, then let My report study your games or review one yourself. Mistakes with one clearly better move will appear here.'));
+  box.append(line(mistakes().length ? 'You have solved all your saved mistakes. Analyse more games to add new ones.'
+    : 'No mistakes saved yet. Connect your account, then let My report study your games or analyse one yourself. Mistakes with one clearly better move will appear here.'));
 }
 
 /* ---------- Entry points ---------- */

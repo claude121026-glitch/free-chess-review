@@ -10,7 +10,7 @@ export const isPremium = () => store.get('premium', false) === true;
 export const limits = () => isPremium() ? { games: store.get('reportSize', 100), choices: Infinity, finish: Infinity, repeats: Infinity } : { games: FREE_GAMES, choices: 5, finish: 1, repeats: 1 };
 
 const ROWS = [
-  ['Game reviews, engine lines and coach comments', 'Unlimited', 'Unlimited'],
+  ['Game analysis, engine lines and coach comments', 'Unlimited', 'Unlimited'],
   ['Puzzles, Puzzle Sprint, your own mistakes', 'Unlimited', 'Unlimited'],
   ['Opening lines and games against Stockfish', 'All', 'All'],
   ['My report', `Last ${FREE_GAMES} games`, 'Your choice of the last 100 to 500 games'],
