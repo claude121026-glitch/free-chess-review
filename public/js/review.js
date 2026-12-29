@@ -46,6 +46,12 @@ export function terminalScore(fen) {
   return null;
 }
 
+/** Evaluations to fill in for a game. Only its last position can need none: over the board, play sometimes goes on after a dead draw. */
+export function emptyEvals(fens) {
+  const end = terminalScore(fens.at(-1));
+  return fens.map((_, i) => end && i === fens.length - 1 ? { ...end, lines: [] } : null);
+}
+
 export const topScore = ev => ev.over ? { over: ev.over } : ev.lines[0];
 
 // The public moves() writes out notation and a FEN for every move, about 20 times slower, and a review

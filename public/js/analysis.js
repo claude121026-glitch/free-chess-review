@@ -2,7 +2,7 @@
 // then the second-best move only where a label or a puzzle depends on it.
 import { doubtful } from './report-core.js';
 import { openQuestions } from './setup.js';
-import { epd, legalMoves, materialOffered, terminalScore, topScore, toUci, winChance } from './review.js';
+import { emptyEvals, epd, legalMoves, materialOffered, topScore, toUci, winChance } from './review.js';
 
 const QUICK = 9;
 const RUN = 8; // neighbouring positions one engine takes at a time, so its memory of the last one helps
@@ -39,7 +39,7 @@ const threats = (moves, evals, pool) => pool.run(runs(openQuestions(moves, evals
 /** A quicker look at a whole game, for reports: every position briefly, then the doubtful ones properly. Returns the evals. */
 export async function scanGame({ game, pool, depth = 13 }) {
   const { moves } = game, fens = [game.startFen, ...moves.map(m => m.after)];
-  const evals = fens.map(f => { const t = terminalScore(f); return t && { ...t, lines: [] }; });
+  const evals = emptyEvals(fens);
   const pass = (list, d) => pool.run(runs(list.map(i => ({ i, fen: fens[i], go: `depth ${d} movetime 3000` }))), (job, r) => { evals[job.i] = trim(r); });
   await pass(fens.map((_, i) => i).filter(i => !evals[i]), QUICK);
   if (pool.closed) return null;

@@ -14,7 +14,7 @@ import { initReport, leaveReport, makeWay, openReport } from './report.js';
 import { explain, weakMoves } from './explain.js';
 import { tellSetup } from './setup.js';
 import { gamePhase, initStudy, leaveDrill, lesson } from './study.js';
-import { CLASSES, ERRORS, epd, formatScore, phases, pvToSan, reviewGame, terminalScore, topScore, toUci, winChance } from './review.js';
+import { CLASSES, ERRORS, emptyEvals, epd, formatScore, phases, pvToSan, reviewGame, terminalScore, topScore, toUci, winChance } from './review.js';
 
 const badge = cls => {
   const b = el('span', { className: 'badge', textContent: CLASSES[cls].glyph });
@@ -150,7 +150,7 @@ async function runReview(depth) {
     stopThinking();
     s.busy = true;
     // The screen keeps the first look, scores and labels together, until the deep pass is complete.
-    const evals = fens.map(f => { const t = terminalScore(f); return t && { ...t, lines: [] }; });
+    const evals = emptyEvals(fens);
     const label = { quick: 'First look', deep: 'Checking deeper', second: 'Comparing second choices' };
     const onStep = (stage, done, total) => {
       if (S !== s || s.stopped) return;
