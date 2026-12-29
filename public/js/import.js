@@ -120,7 +120,8 @@ export const SITES = {
 
 export function parsePgn(pgn) {
   const chess = new Chess();
-  try { chess.loadPgn(pgn); }
+  // Lichess can put two comments after one move, which chess.js doesn't read.
+  try { chess.loadPgn(pgn.replace(/\}\s*\{/g, ' ')); }
   catch (e) {
     const bad = e.message.match(/^Invalid move in PGN: (.+)/)?.[1];
     throw new Error(bad ? `That PGN couldn't be read: "${bad}" isn't a legal move there.` : "That text isn't a valid PGN. Copy the whole game, including the move numbers.");

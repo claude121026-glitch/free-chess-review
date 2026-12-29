@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SITES } from '../public/js/import.js';
+import { SITES, parseText } from '../public/js/import.js';
 
 const pad = n => String(n).padStart(2, '0');
 const now = new Date(), BASE = 'https://api.chess.com/pub/player/someone/games/';
@@ -89,4 +89,10 @@ test("Chess.com's own date for the list is read", async () => {
   assert.equal((await SITES.chesscom.games('someone')).updated, Date.UTC(2026, 11, 26, 21, 33, 1));
   dated(null);
   assert.equal((await SITES.chesscom.games('someone')).updated, null);
+});
+
+test('a move with two comments keeps its clock', () => {
+  const [g] = parseText('[Event "x"]\n\n1. e4 { [%eval 0.18] [%clk 0:15:18] } { Best by test. } 1... c5 { [%clk 0:15:19] }\n{ Sicilian } 2. Nf3 1-0');
+  assert.deepEqual(g.moves.map(m => m.san), ['e4', 'c5', 'Nf3']);
+  assert.deepEqual(g.clocks, ['15:18', '15:19', null]);
 });
