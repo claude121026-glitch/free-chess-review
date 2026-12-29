@@ -1,6 +1,7 @@
 // Openings screen: learn a line, play it from memory, then carry on against Stockfish.
 import { Chess } from '../vendor/chess.js';
 import { Board } from './board.js';
+import { count } from './count.js';
 import { $, button, el, store } from './dom.js';
 import { Engine } from './engine.js';
 import { LINES, OPENINGS } from './lines.js';
@@ -79,6 +80,7 @@ function finishLine() {
   const known = R.learn ? old?.known ?? false : !mistakes;
   store.set('lines', { ...all, [line.id]: { known, t: Date.now() } });
   bump('line');
+  count('line');
 }
 
 async function lineMove(move) {

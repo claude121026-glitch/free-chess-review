@@ -1,0 +1,6 @@
+CREATE TABLE uses (
+  day TEXT NOT NULL,
+  id TEXT NOT NULL,
+  n INTEGER NOT NULL,
+  PRIMARY KEY (day, id)
+) WITHOUT ROWID;

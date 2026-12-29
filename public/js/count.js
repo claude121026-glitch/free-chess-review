@@ -1,0 +1,18 @@
+// Counts how often each part of the site is used, as totals per day. Only the name of the part is sent:
+// no username, no game, no id for the visitor. The site works the same when this fails or is blocked.
+import { store } from './dom.js';
+
+/** 'new' the first time this browser uses the site, 'active' the first time each day. The browser remembers which were sent. */
+function firsts() {
+  const last = store.get('counted', ''), today = new Date().toDateString();
+  if (last === today) return [];
+  store.set('counted', today);
+  if (store.get('counted', '') !== today) return []; // storage is blocked, so it would count again every time
+  return last ? ['active'] : ['new', 'active'];
+}
+
+/** `id` is 'connect', 'review', 'report', 'puzzle' or 'line'. The owner's browsers are left out (see stats.html). */
+export function count(id) {
+  if (location.hostname === 'localhost' || navigator.webdriver || store.get('uncounted', false)) return;
+  fetch(new URL('../api/count', import.meta.url), { method: 'POST', body: [id, ...firsts()].join(' '), keepalive: true }).catch(() => {});
+}

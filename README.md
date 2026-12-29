@@ -31,12 +31,12 @@ Then open http://localhost:4173. On Windows you can double-click `Start Chess Re
 
 Run the tests with `npm test`.
 
-The app is the `public/` folder. It is static, so any static host can serve it.
+The app is the `public/` folder. It is static, so any static host can serve it. Only the use counter needs Cloudflare Pages; the site works without it.
 
 ## How it works
 
 - Games come straight from the public Chess.com and Lichess APIs to your browser.
-- Your games, reviews and progress are kept in your browser. This project has no server or database of its own. The live site counts visits with Cloudflare Web Analytics.
+- Your games, reviews and progress are kept in your browser. The live site counts visits with Cloudflare Web Analytics, and counts how many games are reviewed, reports made and puzzles solved. Those are plain totals per day, with no usernames, games or visitor ids (`public/js/count.js`, `functions/api/count.js`).
 - `public/js/review.js` holds the accuracy formula and move labels. Accuracy uses the formulas Lichess publishes, so numbers differ a little from Chess.com's.
 - `public/js/report-core.js` finds the causes of big mistakes and adds games up.
 - `public/js/explain.js` writes the explanations.

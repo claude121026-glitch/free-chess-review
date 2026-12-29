@@ -1,6 +1,7 @@
 // Learning from mistakes: cards that explain them, the opening / middlegame / endgame parts of the report, and the training screen.
 import { Chess } from '../vendor/chess.js';
 import { Board } from './board.js';
+import { count } from './count.js';
 import { $, button, el, store } from './dom.js';
 import { LiveEngine } from './engine.js';
 import { SKILLS, VAGUE, describe, explain, played } from './explain.js';
@@ -251,6 +252,7 @@ function solve(clean) {
   const e = now();
   D.state = 'solved';
   if (clean) {
+    count('puzzle');
     D.clean++;
     if (e.game) store.set('fixed', { ...store.get('fixed', {}), [`${e.game}#${e.i}`]: 1 });
   }

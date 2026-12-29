@@ -1,6 +1,7 @@
 // Puzzle screen: rated puzzles, themes, Puzzle Sprint, the daily puzzle and the player's own mistakes.
 import { Chess } from '../vendor/chess.js';
 import { Board } from './board.js';
+import { count } from './count.js';
 import { $, button, el, store } from './dom.js';
 import { bump, doneToday, limits, upsell } from './plan.js';
 import { Attempt, BANDS, THEMES, bandOf, choose, dayNumber, dayStreak, fromRow, newRating, rushRating } from './puzzle-core.js';
@@ -151,6 +152,7 @@ function decide(option) {
   store.set('choices-seen', [...store.get('choices-seen', []).filter(id => id !== puzzle.id), puzzle.id].slice(-200));
   p.attempt.advance();
   p.state = option.good ? 'solved' : 'shown';
+  if (option.good) count('puzzle');
   p.text = `${option.good ? 'Yes' : 'No'}, ${puzzle.best} is right. In your game: ${puzzle.why ?? `${puzzle.played} was a ${puzzle.cls}.`}`;
   show(mark(p.attempt.last.to, 'best'));
   $('puzzle-next')?.focus({ preventScroll: true });
@@ -177,6 +179,7 @@ async function onMove(move) {
   const good = mark(p.attempt.last.to, 'best');
   if (result === 'solved') {
     p.state = 'solved';
+    count('puzzle');
     if (rush) return rushResult(true);
     finish(p);
     show(good);

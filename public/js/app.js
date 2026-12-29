@@ -2,6 +2,7 @@
 import { Chess } from '../vendor/chess.js';
 import { analyseGame } from './analysis.js';
 import { Board, pieceSvg } from './board.js';
+import { count } from './count.js';
 import { $, button, el, store } from './dom.js';
 import { EnginePool, LiveEngine } from './engine.js';
 import { drawGames, initHome } from './home.js';
@@ -187,6 +188,7 @@ async function runReview(depth) {
     s.evals = evals;
     const others = store.get('reviews', []).filter(r => r.key !== key);
     store.set('reviews', [{ key, depth, evals: s.evals }, ...others].slice(0, 20));
+    count('review');
   }
   await openings;
   if (S !== s) return;

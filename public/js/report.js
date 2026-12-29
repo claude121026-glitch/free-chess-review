@@ -1,5 +1,6 @@
 // My report: studies the player's latest games on their own device and shows what costs them points.
 import { scanGame } from './analysis.js';
+import { count } from './count.js';
 import { $, button, el, store } from './dom.js';
 import { isBlack, newestGames, toGame } from './home.js';
 import { FREE_GAMES, SIZES, doneToday, isPremium, limits, openPremium, upsell } from './plan.js';
@@ -119,6 +120,7 @@ async function study() {
       if (r.stopped) return;
     }
     progress('');
+    if (todo.length) count('report');
   } catch (e) {
     if (r.stopped) return;
     app.dropPool();

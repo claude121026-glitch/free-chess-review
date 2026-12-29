@@ -1,0 +1,9 @@
+name = "free-chess-review"
+pages_build_output_dir = "public"
+compatibility_date = "2026-12-01"
+
+# The use counter (functions/api/count.js). Its page needs the secret STATS_KEY.
+[[d1_databases]]
+binding = "DB"
+database_name = "chess-review-uses"
+database_id = "72fa1318-dd73-4c8e-a9f6-615a7378f86a"

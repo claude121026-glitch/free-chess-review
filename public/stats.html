@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>Site use: Chess Review</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  body { display: block; }
+  main { max-width: 46rem; margin: 0 auto; }
+  .wide { overflow-x: auto; }
+  .facts td { font-variant-numeric: tabular-nums; white-space: nowrap; }
+</style>
+</head>
+<body>
+<main class="page">
+  <h1>Site use</h1>
+  <p id="state" role="status">Loading…</p>
+  <div id="totals" class="wide"></div>
+  <section id="by-day" hidden><h2>Day by day</h2><div id="days" class="wide"></div></section>
+  <p class="hint" id="note" hidden>A person here is one browser. The same person on a phone and a laptop counts twice, and so does someone who clears their browser. This browser is no longer counted.</p>
+</main>
+<script type="module">
+  import { $, el, store } from './js/dom.js';
+  const ROWS = [['new', 'New people'], ['active', 'People who used it'], ['connect', 'Accounts connected'], ['review', 'Games reviewed'],
+    ['report', 'Reports made'], ['puzzle', 'Puzzles solved'], ['line', 'Opening lines finished']];
+  const table = (head, rows) => el('table', { className: 'facts' },
+    el('thead', {}, el('tr', {}, el('td'), ...head.map(textContent => el('th', { scope: 'col', textContent })))),
+    el('tbody', {}, ...rows.map(([name, ...cells]) => el('tr', {}, el('th', { scope: 'row', textContent: name }), ...cells.map(textContent => el('td', { textContent }))))));
+  const daysBefore = (day, n) => new Date(Date.parse(day) - n * 864e5).toISOString().slice(0, 10);
+
+  async function load() {
+    const key = location.hash.slice(1) || store.get('statsKey', '');
+    const res = key && await fetch('api/count', { headers: { Authorization: `Bearer ${key}` } }).catch(() => null);
+    if (!res?.ok) return $('state').textContent = !key || res?.status === 401 ? 'Open this page with your private link.' : "The numbers couldn't be loaded. Try again in a minute.";
+    store.set('uncounted', true);
+    store.set('statsKey', key); // so the key can leave the address bar
+    history.replaceState(null, '', location.pathname);
+    const { today, uses } = await res.json();
+    const sum = (id, from) => uses.reduce((t, u) => t + (u.id === id && u.day >= from ? u.n : 0), 0).toLocaleString('en-IN');
+    // Someone who comes back is 'active' again each day, so those can only be added up per day.
+    $('totals').replaceChildren(table(['Today', 'Last 7 days', 'All time'], ROWS.map(([id, name]) =>
+      [name, sum(id, today), ...(id === 'active' ? ['–', '–'] : [sum(id, daysBefore(today, 6)), sum(id, '')])])));
+    const days = [...new Set(uses.map(u => u.day))].slice(0, 30);
+    $('days').replaceChildren(table(['New', 'Used it', 'Accounts', 'Reviews', 'Reports', 'Puzzles', 'Lines'], days.map(d =>
+      [new Date(d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'UTC' }), ...ROWS.map(([id]) => uses.find(u => u.day === d && u.id === id)?.n ?? 0)])));
+    $('by-day').hidden = !days.length;
+    $('state').textContent = days.length ? `Counted since ${new Date(uses.at(-1).day).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })}. Days follow India time.` : 'Nothing counted yet.';
+    $('note').hidden = false;
+  }
+  load();
+  window.addEventListener('hashchange', load);
+</script>
+</body>
+</html>

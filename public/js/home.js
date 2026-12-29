@@ -1,5 +1,6 @@
 // Home screen: connected accounts, their games, and pasted positions.
 import { Board } from './board.js';
+import { count } from './count.js';
 import { $, button, el, store } from './dom.js';
 import { SITES, parsePgn, parseText } from './import.js';
 
@@ -72,6 +73,7 @@ async function connect(site, user) {
     const profile = await SITES[site].profile(user);
     const account = { site, ...profile };
     accounts.push(account);
+    count('connect');
     store.set('accounts', accounts);
     $('username').value = '';
     say('connect-status', '');
