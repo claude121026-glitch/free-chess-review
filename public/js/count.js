@@ -11,7 +11,7 @@ function firsts() {
   return last ? ['active'] : ['new', 'active'];
 }
 
-/** `id` is 'connect', 'review', 'report', 'puzzle' or 'line'. The owner's browsers are left out (see stats.html). */
+/** `id` is 'connect', 'review', 'report', 'puzzle', 'line' or 'share'. The owner's browsers are left out (see stats.html). */
 export function count(id) {
   if (location.hostname === 'localhost' || navigator.webdriver || store.get('uncounted', false)) return;
   fetch(new URL('../api/count', import.meta.url), { method: 'POST', body: [id, ...firsts()].join(' '), keepalive: true }).catch(() => {});

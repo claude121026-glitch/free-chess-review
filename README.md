@@ -11,7 +11,7 @@ No sign-up and no password. Enter a public username, or paste a game. Stockfish 
 ## What it does
 
 - **Game analysis:** accuracy for both players, move labels, an evaluation graph, up to five engine lines, and a plain explanation of each mistake and the better move.
-- **My report:** looks across your recent games for your weakest phase, the mistake you repeat most compared with your opponents, how losing material starts, time trouble, and winning positions you let slip.
+- **My report:** looks across your recent games for your weakest phase, the mistake you repeat most compared with your opponents, how losing material starts, time trouble, and winning positions you let slip. Share it as a picture, without names.
 - **Which move?:** your own blunders as a quiz, with the move you played against the better one.
 - **Puzzles:** 16,811 rated puzzles from the Lichess open database, plus themes, a daily puzzle, Puzzle Sprint, and puzzles from your own mistakes.
 - **Openings:** 49 lines to learn with arrows, then from memory, then against Stockfish.
@@ -36,7 +36,7 @@ The app is the `public/` folder. It is static, so any static host can serve it. 
 ## How it works
 
 - Games come straight from the public Chess.com and Lichess APIs to your browser.
-- Your games, reviews and progress are kept in your browser. The live site counts visits with Cloudflare Web Analytics, and counts how many games are reviewed, reports made and puzzles solved. Those are plain totals per day, with no usernames, games or visitor ids (`public/js/count.js`, `functions/api/count.js`).
+- Your games, reviews and progress are kept in your browser. The live site counts visits with Cloudflare Web Analytics, and counts how many games are reviewed, reports made or shared and puzzles solved. Those are plain totals per day, with no usernames, games or visitor ids (`public/js/count.js`, `functions/api/count.js`).
 - `public/js/review.js` holds the accuracy formula and move labels. Accuracy uses the formulas Lichess publishes, so numbers differ a little from Chess.com's.
 - `public/js/report-core.js` finds the causes of big mistakes and adds games up.
 - `public/js/explain.js` writes the explanations.

@@ -565,3 +565,13 @@ progress::-moz-progress-bar { background: var(--mark); }
 [data-nav].working::after { content: ''; position: absolute; left: 14%; bottom: 2px; width: 72%; height: 3px; border-radius: 2px; background: linear-gradient(90deg, var(--mark) calc(var(--part) * 100%), color-mix(in srgb, var(--muted) 40%, transparent) 0); }
 #report-fresh { margin: .75rem 0 .5rem; }
 .unstudied { max-width: 44rem; margin-bottom: 1.5rem; }
+
+/* Share my report */
+.share { width: min(34rem, calc(100vw - 1.5rem)); max-height: calc(100dvh - 1.5rem); overflow: auto; border: 1px solid var(--line); border-radius: var(--r); padding: 1.1rem 1.25rem 1.25rem; background: var(--bg); color: var(--ink); }
+.share::backdrop { background: rgb(0 0 0 / .6); }
+.share .title-row { justify-content: space-between; margin-bottom: .75rem; }
+.share h2 { margin: 0; }
+.share img { display: block; height: auto; width: min(100%, 100dvh - 19rem); min-width: 14rem; margin: 0 auto 1rem; border-radius: 6px; }
+.share a.button { display: inline-flex; align-items: center; min-height: 2.6rem; padding: .5rem .9rem; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); font-weight: 550; text-decoration: none; }
+.share a.button:hover { border-color: var(--accent); }
+.share [role=status] { margin: .5rem 0 0; font-weight: 550; }

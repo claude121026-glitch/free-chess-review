@@ -5,11 +5,12 @@ import { $, button, el, store } from './dom.js';
 import { isBlack, newestGames, toGame } from './home.js';
 import { FREE_GAMES, SIZES, doneToday, isPremium, limits, openPremium, upsell } from './plan.js';
 import { collectMistakes, savedMistakes } from './puzzles.js';
-import { CAUSES, VERSION, planFor, studyGame, summarise } from './report-core.js';
+import { CAUSES, VERSION, byPhase, planFor, studyGame, summarise } from './report-core.js';
 import { keep, studiedGames } from './records.js';
 import { openingsTab, phaseTab, phaseTiles } from './study.js';
 import { reviewGame } from './review.js';
 import { STARTS, tellSetup } from './setup.js';
+import { cardFor, shareReport } from './share.js';
 
 const MIN = 5;    // games needed before patterns mean anything
 const FEW = 10;   // new games that join a report without asking
@@ -184,7 +185,7 @@ function draw() {
   if (tab !== 'overview') return box.append(phaseTab(tab, ctx));
   const report = summarise(records);
   const column = (...parts) => el('div', {}, ...parts.filter(Boolean));
-  const leak = worst(report);
+  const leak = worst(report, records);
   leak.className = 'leak';
   box.append(figures(report), phaseTiles(records, showTab), leak, el('div', { className: 'columns' },
     column(today(report), causes(report), starts(report), clocks(report)),
@@ -203,15 +204,16 @@ const practisable = examples => {
   return examples.map(e => `${e.game}#${e.i}`).filter(id => saved.has(id));
 };
 
-function worst(r) {
+function worst(r, records) {
+  const share = button('Share my report', () => shareReport(cardFor(r, byPhase(records).all, { speed: $('report-speed').value, newest: r.games === games.length })));
   const top = r.leak;
-  if (!top) return section('Your biggest leak', line('No big mistakes in these games. Well played.'));
+  if (!top) return section('Your biggest leak', line('No big mistakes in these games. Well played.'), row(share));
   const ids = practisable(top.examples).slice(0, 10);
   const compare = `Your opponents did it ${plural(top.them, 'time')}${top.extra > 0 ? '' : ', so they lose points the same way'}.`;
   return section('Your biggest leak', el('p', { className: 'headline', textContent: CAUSES[top.id].label }),
     line(`This happened ${plural(top.me, 'time')} in ${plural(r.games, 'game')}. ${compare} ${CAUSES[top.id].tip}`),
     row(ids.length ? button(`Practise ${ids.length === 1 ? 'this position' : `these ${ids.length} positions`}`, () => app.practise(ids), 'primary') : '',
-      button('Puzzles like this', () => app.theme(CAUSES[top.id].theme))));
+      button('Puzzles like this', () => app.theme(CAUSES[top.id].theme)), share));
 }
 
 function today(r) {
