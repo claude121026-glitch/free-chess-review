@@ -37,6 +37,7 @@ The app is the `public/` folder. It is static, so any static host can serve it. 
 
 - Games come straight from the public Chess.com and Lichess APIs to your browser.
 - Your games, reviews and progress are kept in your browser. The live site counts visits with Cloudflare Web Analytics, and counts how many games are reviewed, reports made or shared and puzzles solved. Those are plain totals per day, with no usernames, games or visitor ids (`public/js/count.js`, `functions/api/count.js`).
+- You can choose to let the site's maker see your username. The box is off unless you tick it. It saves your username, the site, the day you shared it, how many reports you make and the day of the last one. **Stop sharing** on the home page, or disconnecting the account, deletes it (`public/js/people.js`, `functions/api/people.js`).
 - `public/js/review.js` holds the accuracy formula and move labels. Accuracy uses the formulas Lichess publishes, so numbers differ a little from Chess.com's.
 - `public/js/report-core.js` finds the causes of big mistakes and adds games up.
 - `public/js/explain.js` writes the explanations.

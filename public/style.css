@@ -78,6 +78,9 @@ h2 { font-size: 1.3rem; font-weight: 700; line-height: 1.2; letter-spacing: -.01
 #username { flex: 1 1 9rem; min-width: 0; }
 #account-list { list-style: none; margin: 0 0 .5rem; padding: 0; }
 #account-list li { display: flex; align-items: center; gap: .9rem; padding: .75rem 0; border-top: 1px solid rgb(255 255 255 / .22); }
+.tick { display: flex; gap: .6rem; align-items: flex-start; font-size: .9rem; color: var(--on-field-2); cursor: pointer; }
+.tick input { flex: none; width: 1.25rem; height: 1.25rem; margin: .05rem 0 0; accent-color: var(--mark); cursor: pointer; }
+.sharing { font-size: .9rem; color: var(--on-field-2); }
 .avatar { width: 3rem; height: 3rem; flex: none; border-radius: 8px; object-fit: cover; display: grid; place-items: center; background: #fff; color: #1c5682; font-weight: 750; font-size: 1.35rem; }
 .account { flex: 1; min-width: 0; }
 .account p { margin: 0; overflow-wrap: anywhere; }

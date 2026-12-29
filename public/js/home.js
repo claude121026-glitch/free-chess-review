@@ -3,6 +3,7 @@ import { Board } from './board.js';
 import { count } from './count.js';
 import { $, button, el, store } from './dom.js';
 import { SITES, parsePgn, parseText } from './import.js';
+import { canShareName, shareName, takeBack } from './people.js';
 
 const SAMPLE = `[White "Paul Morphy"]
 [Black "Duke Karl / Count Isouard"]
@@ -12,7 +13,7 @@ const SAMPLE = `[White "Paul Morphy"]
 const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 const BATCH = 30;
 
-let accounts = store.get('accounts', []); // [{site, user, avatar, ratings}]
+let accounts = store.get('accounts', []); // [{site, user, avatar, ratings, token}]; a token means the username is shared
 let feeds = [];   // one per account: {account, queue, more}
 let games = [];   // merged, newest first
 let loadId = 0, loadedAt = 0;
@@ -36,7 +37,8 @@ function drawAccounts() {
     off.setAttribute('aria-label', `Disconnect ${a.user} on ${SITES[a.site].name}`);
     return el('li', {}, face,
       el('div', { className: 'account' }, el('p', {}, el('b', { textContent: a.user }), ` ${SITES[a.site].name}`),
-        el('p', { className: 'ratings' }, ...(ratings.length ? ratings : ['No rated games yet']))), off);
+        el('p', { className: 'ratings' }, ...(ratings.length ? ratings : ['No rated games yet'])),
+        a.token && el('p', { className: 'sharing' }, "The site's maker can see this username. ", button('Stop sharing', () => stopSharing(a), 'link'))), off);
   }));
   $('games-section').hidden = !accounts.length;
   const picked = $('filter-account').value;
@@ -51,7 +53,15 @@ function showForm(show) {
   $('add-account').hidden = show;
 }
 
+function stopSharing(a) {
+  takeBack(a.token);
+  delete a.token;
+  store.set('accounts', accounts);
+  drawAccounts();
+}
+
 function disconnect(a) {
+  if (a.token) takeBack(a.token);
   accounts = accounts.filter(x => x !== a);
   store.set('accounts', accounts);
   $('filter-account').value = '';
@@ -74,6 +84,14 @@ async function connect(site, user) {
     const account = { site, ...profile };
     accounts.push(account);
     count('connect');
+    if ($('share-name').checked) shareName(account).then(token => {
+      if (!token) return say('connect-status', `${account.user} is connected, but the username couldn't be shared.`);
+      if (!accounts.includes(account)) return takeBack(token); // disconnected meanwhile
+      account.token = token;
+      store.set('accounts', accounts);
+      drawAccounts();
+    });
+    $('share-name').checked = false;
     store.set('accounts', accounts);
     $('username').value = '';
     say('connect-status', '');
@@ -298,6 +316,8 @@ export function initHome(onOpen) {
   $('depth').value = store.get('depth', '15');
   $('depth').onchange = e => store.set('depth', e.target.value);
 
+  $('share-name-row').hidden = !canShareName();
+  takeBack();
   games = savedGames();
   drawAccounts();
   showForm(!accounts.length);

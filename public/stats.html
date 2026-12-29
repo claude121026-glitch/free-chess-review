@@ -19,6 +19,8 @@
   <h1>Site use</h1>
   <p id="state" role="status">Loading…</p>
   <div id="totals" class="wide"></div>
+  <section id="people" hidden><h2>People who shared their username</h2><div id="names" class="wide"></div>
+    <p class="hint">Only people who ticked the box are here. Nobody checks that a name is really theirs. A name goes when its owner takes it back, or after a year without a report.</p></section>
   <section id="by-day" hidden><h2>Day by day</h2><div id="days" class="wide"></div></section>
   <p class="hint" id="note" hidden>A person here is one browser. The same person on a phone and a laptop counts twice, and so does someone who clears their browser. This browser is no longer counted.</p>
 </main>
@@ -28,8 +30,19 @@
     ['report', 'Reports made'], ['puzzle', 'Puzzles solved'], ['line', 'Opening lines finished'], ['share', 'Reports shared']];
   const table = (head, rows) => el('table', { className: 'facts' },
     el('thead', {}, el('tr', {}, el('td'), ...head.map(textContent => el('th', { scope: 'col', textContent })))),
-    el('tbody', {}, ...rows.map(([name, ...cells]) => el('tr', {}, el('th', { scope: 'row', textContent: name }), ...cells.map(textContent => el('td', { textContent }))))));
+    el('tbody', {}, ...rows.map(([name, ...cells]) => el('tr', {}, el('th', { scope: 'row' }, name), ...cells.map(textContent => el('td', { textContent }))))));
   const daysBefore = (day, n) => new Date(Date.parse(day) - n * 864e5).toISOString().slice(0, 10);
+
+  const SITE = { chesscom: ['Chess.com', 'https://www.chess.com/member/'], lichess: ['Lichess', 'https://lichess.org/@/'] };
+  const date = d => new Date(d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+  async function names(key) {
+    const res = await fetch('api/people', { headers: { Authorization: `Bearer ${key}` } }).catch(() => null);
+    const people = res?.ok ? await res.json() : null;
+    $('names').replaceChildren(people?.length ? table(['Site', 'Reports', 'Shared since', 'Last report'], people.map(p =>
+      [el('a', { href: SITE[p.site][1] + encodeURIComponent(p.user), target: '_blank', rel: 'noopener noreferrer', textContent: p.user }), SITE[p.site][0], p.reports, date(p.since), p.reports ? date(p.last) : '–']))
+      : el('p', { textContent: people ? 'Nobody yet.' : "The names couldn't be loaded. Try again in a minute." }));
+    $('people').hidden = false;
+  }
 
   async function load() {
     const key = location.hash.slice(1) || store.get('statsKey', '');
@@ -38,6 +51,7 @@
     store.set('uncounted', true);
     store.set('statsKey', key); // so the key can leave the address bar
     history.replaceState(null, '', location.pathname);
+    names(key);
     const { today, uses } = await res.json();
     const sum = (id, from) => uses.reduce((t, u) => t + (u.id === id && u.day >= from ? u.n : 0), 0).toLocaleString('en-IN');
     // Someone who comes back is 'active' again each day, so those can only be added up per day.
