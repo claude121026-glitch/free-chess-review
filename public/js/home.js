@@ -292,7 +292,7 @@ function sayWanted(text) {
 
 /** Reads the link the page was opened with. Called once the other screens are ready. */
 export function followLink() {
-  const [, kind, id, user] = location.hash.match(/^#game=(live|daily)\/(\d+)(?:&user=([\w-]+))?$/) ?? [];
+  const [, kind, id] = location.hash.match(/^#game=(live|daily)\/(\d+)$/) ?? [];
   if (!id) return;
   wanted = { kind, id: +id };
   if (accounts.some(a => a.site === 'chesscom')) {
@@ -302,7 +302,6 @@ export function followLink() {
   sayWanted('Connect your Chess.com username below to open your game. You only do this once.');
   showForm(true);
   $('site').value = 'chesscom';
-  $('username').value = user ?? '';
   $('username').focus();
 }
 

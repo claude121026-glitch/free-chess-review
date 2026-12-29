@@ -8,12 +8,13 @@ const SITE = 'https://free-chess-review.pages.dev/';
 
 test('game pages become links to the site', () => {
   for (const [address, hash] of [
-    ['/game/live/191159598424?username=boogyman3050', 'live/191159598424&user=boogyman3050'],
+    ['/game/live/191159598424?username=someone', 'live/191159598424'],
     ['/game/191159598424', 'live/191159598424'],
     ['/game/daily/812?move=3', 'daily/812'],
+    ['/live/game/191159598424', 'live/191159598424'],
+    ['/daily/game/812', 'daily/812'],
     ['/analysis/game/live/12?flip=true', 'live/12'],
     ['/de/game/live/12', 'live/12'],
-    ['/game/live/12?username=%22%3E%3Cb', 'live/12'],
   ]) assert.equal(gameLink('https://www.chess.com' + address), `${SITE}#game=${hash}`);
 });
 
