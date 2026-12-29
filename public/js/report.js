@@ -8,6 +8,7 @@ import { CAUSES, VERSION, planFor, studyGame, summarise } from './report-core.js
 import { keep, studiedGames } from './records.js';
 import { openingsTab, phaseTab, phaseTiles } from './study.js';
 import { reviewGame } from './review.js';
+import { STARTS, tellSetup } from './setup.js';
 
 const MIN = 5;    // games needed before patterns mean anything
 const FEW = 10;   // new games that join a report without asking
@@ -184,7 +185,7 @@ function draw() {
   const leak = worst(report);
   leak.className = 'leak';
   box.append(figures(report), phaseTiles(records, showTab), leak, el('div', { className: 'columns' },
-    column(today(report), causes(report), clocks(report)),
+    column(today(report), causes(report), starts(report), clocks(report)),
     column(winning(report), repeats(report), trend(records))), scope(report));
   for (const d of box.querySelectorAll('details')) d.open = opened.has(d.dataset.id);
 }
@@ -223,24 +224,34 @@ function today(r) {
   })));
 }
 
-/** Big mistakes by cause, the player beside the opponents they met. */
-function causes(r) {
-  const most = Math.max(1, ...r.causes.flatMap(c => [c.me, c.them]));
+/** Rows of a label and two bars, the player beside the opponents they met; each opens to the moments behind it. */
+function compared(rows, names, prefix = '') {
+  const most = Math.max(1, ...rows.flatMap(c => [c.me, c.them]));
   const bar = (who, n) => el('span', { className: `bar ${who}` }, el('i', { style: `width:${n / most * 100}%` }), el('b', { textContent: n }));
-  return section('Where the big mistakes come from',
-    el('p', { className: 'legend' }, el('span', { className: 'key me' }), 'You', el('span', { className: 'key them' }), 'Your opponents, in the same games'),
-    ...r.causes.filter(c => c.me || c.them).map(c => {
-      const d = el('details', { className: 'cause' }, el('summary', {}, el('span', { textContent: CAUSES[c.id].label }),
+  return [el('p', { className: 'legend' }, el('span', { className: 'key me' }), 'You', el('span', { className: 'key them' }), 'Your opponents, in the same games'),
+    ...rows.filter(c => c.me || c.them).map(c => {
+      const d = el('details', { className: 'cause' }, el('summary', {}, el('span', { textContent: names[c.id].label }),
         el('span', { className: 'bars', role: 'img', ariaLabel: `You ${c.me}, opponents ${c.them}` }, bar('me', c.me), bar('them', c.them))));
-      d.dataset.id = c.id;
+      d.dataset.id = prefix + c.id;
       d.append(c.me ? el('ul', { className: 'moments' }, ...c.examples.slice(0, 8).map(moment)) : line('Not once by you.', 'hint'));
       return d;
-    }),
+    })];
+}
+function causes(r) {
+  return section('Where the big mistakes come from', ...compared(r.causes, CAUSES),
     line('A big mistake costs at least 10 points of winning chance. Open a row to see yours, costliest first.', 'hint'));
+}
+/** Losing material, by what made it possible. */
+function starts(r) {
+  const all = r.starts.reduce((n, s) => n + s.me, 0), [top] = r.starts;
+  if (!all) return null;
+  return section('How losing material starts', line(`You lost material to a tactic or a capture ${plural(all, 'time')}. Most often: ${STARTS[top.id].label.toLowerCase()} (${plural(top.me, 'time')}). ${STARTS[top.id].tip}`),
+    ...compared(r.starts, STARTS, 'start-'), line('Open a row to see how each one started.', 'hint'));
 }
 function moment(e) {
   const g = find(e.game);
-  return el('li', {}, button(`${e.san} against ${enemy(g)}, ${moveNo(e.i)}`, () => app.openGame(short(g), e.i + 1), 'link'), el('span', { className: 'hint', textContent: `${e.best} was best` }));
+  return el('li', {}, button(`${e.san} against ${enemy(g)}, ${moveNo(e.i)}`, () => app.openGame(short(g), e.i + 1), 'link'), el('span', { className: 'hint', textContent: `${e.best} was best` }),
+    e.o && el('p', { textContent: tellSetup(e.o, e.c) }));
 }
 
 const share = (kept, ahead) => ahead ? `${kept} of ${ahead} (${Math.round(100 * kept / ahead)}%)` : 'none';

@@ -1,6 +1,7 @@
 // Why a move was wrong and why another one works, in words. Everything said here is read off the board
 // or the engine's line, never guessed. No screen code.
 import { Chess } from '../vendor/chess.js';
+import { setup } from './setup.js';
 import { ERRORS, materialSwing, phases, pvToSan, threats, toUci, whatWentWrong } from './review.js';
 
 const VALUE = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 100 };
@@ -182,12 +183,15 @@ export function describe(m, i, phase, { cls, loss, bestSan, bestUci }, before, a
     k: skillOf(i, phase, m, best, w, lost, gain, danger) };
 }
 
+/** Adds how a loss of material came about, as `o`. Needs the game's moves. */
+const withSetup = (e, moves, idle) => ({ ...e, o: e.w.kind === 'hung' || e.lost <= -2 ? setup(moves, e.i, e.re, idle) : null });
+
 /** Every inaccuracy or worse in a reviewed game, by both sides. */
 export function weakMoves(game, review, evals) {
   const at = phases(game.moves.map(m => m.before));
   return game.moves.flatMap((m, i) => {
     const r = review.moves[i], win = [review.wins[i], review.wins[i + 1]].map(w => m.color === 'w' ? w : 100 - w);
-    return ['inaccuracy', ...ERRORS].includes(r.cls) && !r.isBest ? [describe(m, i, at[i], r, evals[i], evals[i + 1], win)] : [];
+    return ['inaccuracy', ...ERRORS].includes(r.cls) && !r.isBest ? [withSetup(describe(m, i, at[i], r, evals[i], evals[i + 1], win), game.moves, evals[i].idle)] : [];
   });
 }
 

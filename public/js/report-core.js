@@ -1,8 +1,9 @@
 // The report without any screen code: what one game says about a player, and what many games add up to.
 import { weakMoves } from './explain.js';
+import { STARTS } from './setup.js';
 import { ERRORS, epd, materialSwing, phases, pvToSan, topScore, toUci, whatWentWrong, winChance } from './review.js';
 
-export const VERSION = 2;      // of a studied game; older ones are studied again
+export const VERSION = 3;      // of a studied game; older ones are studied again
 export const BIG = 10;         // win chance a move has to lose to count as a big mistake
 const EARLY = 24;              // half-moves that count as the opening for repeated mistakes
 const EARLY_LOSS = 5;
@@ -74,10 +75,11 @@ export function studyGame(game, review, evals) {
   };
   const weak = weakMoves(game, review, evals), endAt = at.indexOf('endgame');
   const share = p => [mine, theirs].map(c => review.phases[p][c]);
-  const summary = color => ({ accuracy: review.accuracy[color], ahead: winning(color), slips: sides[color].slips });
+  const starts = color => Object.fromEntries(Object.keys(STARTS).map(id => [id, weak.filter(e => e.c === color && e.o?.start === id).length]));
+  const summary = color => ({ starts: starts(color), accuracy: review.accuracy[color], ahead: winning(color), slips: sides[color].slips });
   return {
     name: review.opening.replace(/^[A-E]\d\d /, '') || 'Other openings', sans: moves.slice(0, 24).map(m => m.san).join(' '),
-    weak: weak.filter(e => e.c === mine).slice(0, 16), foe: weak.filter(e => e.c === theirs && e.p === 'opening').slice(0, 4),
+    weak: weak.filter(e => e.c === mine).filter((e, n) => n < 16 || e.o), foe: weak.filter(e => e.c === theirs && e.p === 'opening').slice(0, 4),
     phases: { opening: share('opening'), middlegame: share('middlegame'), endgame: share('endgame') },
     end: endAt < 0 ? null : { i: endAt, type: endingType(moves[endAt].before), win: Math.round(for_(wins[endAt], mine)) },
     v: VERSION, id: game.id, mine, opening: review.opening.split(':')[0].replace(/^[A-E]\d\d /, '') || 'Other openings',
@@ -116,6 +118,11 @@ export function summarise(studied) {
   // Everyone at a level shares some mistakes. The leak is what this player does most beyond that.
   const leak = causes.filter(c => c.me).sort((a, b) => Math.max(0, b.extra) - Math.max(0, a.extra) || b.cost - a.cost)[0] ?? null;
 
+  const starts = Object.keys(STARTS).map(id => ({
+    id, me: sum(studied, g => g.me.starts?.[id] ?? 0), them: sum(studied, g => g.them.starts?.[id] ?? 0),
+    examples: studied.flatMap(g => (g.weak ?? []).filter(e => e.o?.start === id).map(e => ({ ...e, game: g.id }))).sort((a, b) => b.loss - a.loss),
+  })).sort((a, b) => b.me - a.me || sum(b.examples, e => e.loss) - sum(a.examples, e => e.loss));
+
   const timed = studied.filter(g => g.clock);
   const clock = k => ({ moves: sum(timed, g => g.clock[k][0]), slips: sum(timed, g => g.clock[k][1]) });
   const openings = groups(studied, g => g.mine + g.opening).map(list => ({
@@ -130,7 +137,7 @@ export function summarise(studied) {
 
   return {
     games: studied.length, won: count('won'), drew: count('drew'), lost: count('lost'),
-    me: side('me'), them: side('them'), causes, leak, repeats, openings,
+    me: side('me'), them: side('them'), causes, starts, leak, repeats, openings,
     thrown: studied.filter(g => g.me.ahead && !g.me.ahead.won).map(g => ({ game: g.id, i: g.me.ahead.last, result: g.result })),
     clock: timed.length ? { games: timed.length, calm: clock('calm'), low: clock('low'), flagged: timed.filter(g => g.flagged).length } : null,
   };

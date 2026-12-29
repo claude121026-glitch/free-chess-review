@@ -1,6 +1,7 @@
 // Plans the engine work for a whole game: a quick look at every position, a deep one,
 // then the second-best move only where a label or a puzzle depends on it.
 import { doubtful } from './report-core.js';
+import { openQuestions } from './setup.js';
 import { epd, legalMoves, materialOffered, terminalScore, topScore, toUci, winChance } from './review.js';
 
 const QUICK = 9;
@@ -31,6 +32,10 @@ function runs(list) {
 
 const trim = r => ({ depth: r.depth, lines: r.lines.map(l => ({ ...l, pv: l.pv.slice(0, 8) })) });
 
+/** What the opponent was threatening before each move that lost material, kept as `idle` on the position. */
+const threats = (moves, evals, pool) => pool.run(runs(openQuestions(moves, evals).map(q => ({ ...q, go: 'depth 12 movetime 1500' }))),
+  (job, r) => { evals[job.i].idle = r.lines[0].pv.slice(0, 8); });
+
 /** A quicker look at a whole game, for reports: every position briefly, then the doubtful ones properly. Returns the evals. */
 export async function scanGame({ game, pool, depth = 13 }) {
   const { moves } = game, fens = [game.startFen, ...moves.map(m => m.after)];
@@ -51,6 +56,8 @@ export async function scanGame({ game, pool, depth = 13 }) {
   const second = moves.map((m, i) => i).filter(i => moves[i].color === game.mine && checked.has(i)).map(i => ({ i, moves: rivals(moves, evals, i, { mine: game.mine }) }))
     .filter(x => x.moves).map(x => ({ i: x.i, fen: fens[x.i], go: `depth ${depth - 2} movetime 2000 searchmoves ${x.moves.join(' ')}` }));
   await pool.run(runs(second), (job, r) => { evals[job.i].lines.push(trim(r).lines[0]); });
+  if (pool.closed) return null;
+  await threats(moves, evals, pool);
   return pool.closed ? null : evals;
 }
 
@@ -74,4 +81,5 @@ export async function analyseGame({ fens, moves, evals, depth, book, mine, pool,
   const second = moves.map((_, i) => ({ i, moves: rivals(moves, evals, i, { book, mine }) })).filter(x => x.moves)
     .map(x => ({ i: x.i, fen: fens[x.i], go: `depth ${depth - 3} movetime 3000 searchmoves ${x.moves.join(' ')}` }));
   await pass('second', second, (i, r) => { evals[i].lines.push({ ...r.lines[0], pv: r.lines[0].pv.slice(0, 8) }); });
+  if (!pool.closed) await threats(moves, evals, pool);
 }

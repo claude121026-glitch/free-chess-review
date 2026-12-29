@@ -6,6 +6,7 @@ import { LiveEngine } from './engine.js';
 import { SKILLS, VAGUE, describe, explain, played } from './explain.js';
 import { LINES, OPENINGS } from './lines.js';
 import { ENDINGS, byEnding, byPhase, bySkill, topOpenings } from './report-core.js';
+import { tellSetup } from './setup.js';
 import { CLASSES, epd, terminalScore, topScore, toUci, winChance } from './review.js';
 
 export const NAMES = { opening: 'Opening', middlegame: 'Middlegame', endgame: 'Endgame' };
@@ -33,7 +34,7 @@ const because = (title, text, kind) => el('div', { className: `because ${kind}` 
 /** Why the move was wrong and why the other one works. */
 export const lesson = (e, mine = true) => {
   const { wrong, right } = explain(e, mine);
-  return [because(`Why ${e.san} is wrong`, wrong, 'no'), because(`Why ${e.best} is better`, right, 'yes')];
+  return [because(`Why ${e.san} is wrong`, wrong, 'no'), because(`Why ${e.best} is better`, right, 'yes'), e.o ? because('How it started', tellSetup(e.o, e.c, mine), 'how') : ''];
 };
 
 /** `mini` adds a board, for places without one. */

@@ -11,6 +11,7 @@ import { initOpenings, learnLine, leaveOpenings, openOpenings, playOut } from '.
 import { drawPremium, initPlan, openPremium } from './plan.js';
 import { initReport, leaveReport, makeWay, openReport } from './report.js';
 import { explain, weakMoves } from './explain.js';
+import { tellSetup } from './setup.js';
 import { gamePhase, initStudy, leaveDrill, lesson } from './study.js';
 import { CLASSES, ERRORS, epd, formatScore, phases, pvToSan, reviewGame, terminalScore, topScore, toUci, winChance } from './review.js';
 
@@ -504,8 +505,10 @@ function drawCoach() {
     const e = S.weak?.find(x => x.i === i);
     box.append(el('p', { className: 'verdict' }, badge(info.cls), el('span', { textContent: e ? `${e.san} ${CLASSES[info.cls].text}. ${explain(e, isMine(e.c)).wrong}` : info.comment })));
     if (e) box.append(el('p', { className: 'better' }, el('b', { textContent: `Better was ${e.best}. ` }), explain(e, isMine(e.c)).right));
+    if (e?.o) box.append(el('p', { className: 'better' }, el('b', { textContent: 'How it started: ' }), tellSetup(e.o, e.c, isMine(e.c))));
     const watch = (label, ply, fen) => button(label, () => { S.ply = ply; setVariation(playLine(fen, S.evals[ply].lines[0].pv), 1); render(); });
     if (e) box.append(el('div', { className: 'row' }, watch(`Show ${e.best}`, i, S.game.moves[i].before), S.evals[i + 1].lines.length ? watch('Show the reply', i + 1, S.game.moves[i].after) : '',
+      e.o?.start === 'loose' ? button(`Go to move ${e.o.no}`, () => go(e.o.at + 1)) : '',
       button('Next mistake', () => { const next = S.weak.find(x => x.i > i && (!S.game.mine || x.c === S.game.mine)) ?? S.weak.find(x => !S.game.mine || x.c === S.game.mine); go(next.i + 1); })));
   } else if (S.review) {
     if (S.busy) return box.append(el('p', { textContent: 'Here is a first look. Some labels may change while Stockfish checks deeper.' }));

@@ -173,6 +173,7 @@ footer { padding: 1.25rem clamp(1rem, 4vw, 4rem) 2rem; color: var(--muted); font
 .moments li { display: flex; flex-wrap: wrap; gap: 0 .75rem; justify-content: space-between; align-items: baseline; padding: .35rem 0; }
 .moments button { text-align: left; }
 .moments .hint { margin: 0; }
+.moments li p { flex-basis: 100%; margin: .1rem 0 .4rem; }
 .legend { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; color: var(--muted); font-size: .9rem; }
 .key { width: .85rem; height: .85rem; border-radius: 2px; background: var(--accent); }
 .key.them { background: var(--them); margin-left: .75rem; }
@@ -461,7 +462,7 @@ progress::-moz-progress-bar { background: var(--mark); }
 .arrows [data-kind=bad] { fill: #c3271c; }
 .arrows [data-kind=best] { fill: #37791f; }
 .tabs { display: flex; gap: 3px; padding: 3px; border-radius: 9px; background: var(--sunk); }
-.tabs button { flex: 1 1 auto; min-width: 0; padding: .3rem .35rem; font-size: .95rem; background: none; border: 0; border-radius: 6px; }
+.tabs button { flex: 1 1 auto; min-width: 0; padding: .3rem .15rem; font-size: clamp(.74rem, 1.2vw, .95rem); background: none; border: 0; border-radius: 6px; }
 .tabs button:hover { background: var(--surface); }
 .tabs [aria-pressed=true], .tabs button[aria-pressed=true]:hover { background: var(--field); color: var(--on-field); font-weight: 700; }
 #report-tabs { max-width: 36rem; margin: .5rem 0 1.5rem; }
@@ -470,6 +471,7 @@ progress::-moz-progress-bar { background: var(--mark); }
 .because { display: grid; gap: .1rem; padding: .6rem .8rem; border-radius: 6px; margin: 0 0 .5rem; background: color-mix(in srgb, var(--c) 11%, var(--surface)); }
 .because.no { --c: #c3271c; }
 .because.yes { --c: #37791f; }
+.because.how { --c: #1c5a8a; }
 .lesson { padding: 1rem 0; border-top: 1px solid var(--line); }
 .lesson h4 { display: flex; align-items: center; gap: .55rem; margin: 0 0 .6rem; font-size: 1.1rem; font-weight: 700; }
 .lesson h4 small { font-weight: 400; font-size: .9rem; color: var(--muted); }

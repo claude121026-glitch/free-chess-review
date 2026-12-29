@@ -69,3 +69,11 @@ test('material is counted along an engine line, ignoring half-finished exchanges
   assert.equal(materialSwing(fen, ['f3e5', 'c6e5', 'e1g1'], 'b'), 2);
   assert.equal(materialSwing(fen, [], 'w'), 0);
 });
+
+test('ways of losing material are counted for both sides and always have their examples', () => {
+  const evals = evalsOf([20, 20, 30, 20, 600, -900, -900], { 4: 'f1c4', 5: 'e8f7' });
+  evals[4].idle = ['g7g6', 'h5e5'];
+  const g = studyGame(game, reviewGame(game.moves, evals), evals), r = summarise([g]);
+  assert.deepEqual(r.starts.filter(s => s.me).map(s => [s.id, s.me, s.examples.length, s.examples[0].san]), [['walked', 1, 1, 'Qxf7+']]);
+  assert.equal(r.starts.length, 4);
+});
