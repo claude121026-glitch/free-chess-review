@@ -700,3 +700,11 @@ if (navigator.serviceWorker && location.hostname !== 'localhost') {
   const keep = () => navigator.serviceWorker.register(new URL('../sw.js', import.meta.url)).catch(() => {});
   if (document.readyState === 'complete') keep(); else window.addEventListener('load', keep);
 }
+
+// Cloudflare Web Analytics, on the live site only. It is loaded here because Cloudflare's own switch turned itself off
+// after wrangler.toml was added. Leave that switch off, or visits count twice.
+if (location.hostname === 'free-chess-review.pages.dev') {
+  const beacon = Object.assign(document.createElement('script'), { src: 'https://static.cloudflareinsights.com/beacon.min.js', defer: true });
+  beacon.dataset.cfBeacon = '{"token": "ad9053ae5fea4f97b64b84c2d9706d2b"}';
+  document.head.append(beacon);
+}
