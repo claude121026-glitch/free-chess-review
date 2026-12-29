@@ -1,6 +1,7 @@
 // Counts how often each part of the site is used, as totals per day. Only the name of the part is sent:
-// no username, no game, no id for the visitor. The site works the same when this fails or is blocked.
+// no username, no game, no id for the visitor. Players who chose to share their username are counted by name as well (people.js). The site works the same when this fails or is blocked.
 import { store } from './dom.js';
+import { used } from './people.js';
 
 /** 'new' the first time this browser uses the site, 'active' the first time each day. The browser remembers which were sent. */
 function firsts() {
@@ -16,6 +17,7 @@ export const counted = () => location.hostname !== 'localhost' && !navigator.web
 
 /** `id` is 'connect', 'review', 'report', 'puzzle', 'line' or 'share'. */
 export function count(id) {
+  used(id);
   if (!counted()) return;
   fetch(new URL('../api/count', import.meta.url), { method: 'POST', body: [id, ...firsts()].join(' '), keepalive: true }).catch(() => {});
 }

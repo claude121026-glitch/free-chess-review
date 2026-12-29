@@ -20,7 +20,7 @@
   <p id="state" role="status">Loading…</p>
   <div id="totals" class="wide"></div>
   <section id="people" hidden><h2>People who shared their username</h2><div id="names" class="wide"></div>
-    <p class="hint">Only people who ticked the box are here. Nobody checks that a name is really theirs. A name goes when its owner takes it back, or after a year without a report.</p></section>
+    <p class="hint">Only people who ticked the box are here. A dash means they agreed to share only their username and reports. Nobody checks that a name is really theirs. A name goes when its owner takes it back, or after a year without use.</p></section>
   <section id="results" hidden><h2>What reports show</h2>
     <select id="level" aria-label="Players"></select>
     <p id="base"></p><div id="found"></div>
@@ -43,8 +43,8 @@
   async function names(key) {
     const res = await fetch('api/people', { headers: { Authorization: `Bearer ${key}` } }).catch(() => null);
     const people = res?.ok ? await res.json() : null;
-    $('names').replaceChildren(people?.length ? table(['Site', 'Reports', 'Shared since', 'Last report'], people.map(p =>
-      [el('a', { href: SITE[p.site][1] + encodeURIComponent(p.user), target: '_blank', rel: 'noopener noreferrer', textContent: p.user }), SITE[p.site][0], p.reports, date(p.since), p.reports ? date(p.last) : '–']))
+    $('names').replaceChildren(people?.length ? table(['Site', 'Games analysed', 'Reports', 'Puzzles solved', 'Opening lines', 'Reports shared', 'Shared since', 'Last used'], people.map(p =>
+      [el('a', { href: SITE[p.site][1] + encodeURIComponent(p.user), target: '_blank', rel: 'noopener noreferrer', textContent: p.user }), SITE[p.site][0], ...[p.reviews, p.reports, p.puzzles, p.lines, p.shares].map((n, i) => p.features || i === 1 ? n : '–'), date(p.since), p.features || p.reports ? date(p.last) : '–']))
       : el('p', { textContent: people ? 'Nobody yet.' : "The names couldn't be loaded. Try again in a minute." }));
     $('people').hidden = false;
   }

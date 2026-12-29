@@ -6,7 +6,6 @@ import { isBlack, newestGames, toGame } from './home.js';
 import { FREE_GAMES, SIZES, doneToday, isPremium, limits, openPremium, upsell } from './plan.js';
 import { collectMistakes, savedMistakes } from './puzzles.js';
 import { CAUSES, VERSION, byPhase, planFor, studyGame, summarise } from './report-core.js';
-import { madeReport } from './people.js';
 import { keep, studiedGames } from './records.js';
 import { openingsTab, phaseTab, phaseTiles } from './study.js';
 import { reviewGame } from './review.js';
@@ -124,7 +123,7 @@ async function study() {
       if (r.stopped) return;
     }
     progress('');
-    if (todo.length) { count('report'); madeReport(); addTotals(found); }
+    if (todo.length) { count('report'); addTotals(found); }
   } catch (e) {
     if (r.stopped) return;
     app.dropPool();

@@ -38,7 +38,7 @@ function drawAccounts() {
     return el('li', {}, face,
       el('div', { className: 'account' }, el('p', {}, el('b', { textContent: a.user }), ` ${SITES[a.site].name}`),
         el('p', { className: 'ratings' }, ...(ratings.length ? ratings : ['No rated games yet'])),
-        a.token && el('p', { className: 'sharing' }, "The site's maker can see this username. ", button('Stop sharing', () => stopSharing(a), 'link'))), off);
+        a.token && el('p', { className: 'sharing' }, `The site's maker can see this username${a.features ? ' and how much you use each feature' : ''}. `, button('Stop sharing', () => stopSharing(a), 'link'))), off);
   }));
   $('games-section').hidden = !accounts.length;
   const picked = $('filter-account').value;
@@ -56,6 +56,7 @@ function showForm(show) {
 function stopSharing(a) {
   takeBack(a.token);
   delete a.token;
+  delete a.features;
   store.set('accounts', accounts);
   drawAccounts();
 }
@@ -88,6 +89,7 @@ async function connect(site, user) {
       if (!token) return say('connect-status', `${account.user} is connected, but the username couldn't be shared.`);
       if (!accounts.includes(account)) return takeBack(token); // disconnected meanwhile
       account.token = token;
+      account.features = true;
       store.set('accounts', accounts);
       drawAccounts();
     });

@@ -10,7 +10,7 @@ const send = (method, body) => fetch(new URL('../api/people', import.meta.url), 
 /** Gives the token that takes the name back, or null when it couldn't be shared. */
 export async function shareName({ site, user }) {
   const token = crypto.randomUUID();
-  if (await send('POST', { token, site, user })) return token;
+  if (await send('POST', { token, site, user, features: true })) return token;
   takeBack(token); // the name may have arrived although the answer didn't
   return null;
 }
@@ -24,7 +24,13 @@ export async function takeBack(...tokens) {
   store.set('takeback', store.get('takeback', []).filter(t => !done[left.indexOf(t)]));
 }
 
-/** Adds one to the reports of the accounts that are shared. */
-export function madeReport() {
-  for (const { token } of store.get('accounts', [])) if (token) send('POST', { token });
+const USES = ['review', 'puzzle', 'line', 'share'];
+
+/** Adds one use to the accounts that are shared. Those shared before uses were counted agreed to reports only. */
+export function used(id) {
+  for (const { token, features } of store.get('accounts', [])) {
+    if (!token) continue;
+    if (id === 'report') send('POST', { token });
+    else if (features && USES.includes(id)) send('POST', { token, did: id });
+  }
 }
