@@ -68,6 +68,7 @@ h2 { font-size: 1.3rem; font-weight: 700; line-height: 1.2; letter-spacing: -.01
 }
 .hero .lede { color: var(--on-field-2); font-size: 1.1rem; margin: 0 0 1.75rem; max-width: 32rem; }
 .hero .hint { color: var(--on-field-2); }
+#wanted { padding: .7rem .9rem; border-radius: 8px; background: var(--surface); color: var(--ink); font-weight: 550; }
 .hero h2 { font-size: 1.05rem; }
 .hero .link { color: #fff; }
 .hero :focus-visible { outline-color: var(--mark); }

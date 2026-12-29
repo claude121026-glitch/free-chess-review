@@ -16,6 +16,7 @@ No sign-up and no password. Enter a public username, or paste a game. Stockfish 
 - **Puzzles:** 16,811 rated puzzles from the Lichess open database, plus themes, a daily puzzle, Puzzle Sprint, and puzzles from your own mistakes.
 - **Openings:** 49 lines to learn with arrows, then from memory, then against Stockfish.
 - **Play and analyse:** five Stockfish levels, and a board for any PGN or FEN.
+- **Browser extension:** a button on your finished Chess.com games that opens them here. For now you load it yourself from [`extension/`](extension/README.md).
 
 ![A blunder explained, with the better move shown on the board](docs/review.png)
 

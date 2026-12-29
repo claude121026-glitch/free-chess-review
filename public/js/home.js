@@ -208,6 +208,7 @@ async function loadBatch(fresh = false) {
   $('more').hidden = !feeds.some(f => f.queue.length || f.more);
   drawGames();
   if (problems.length) say('games-status', problems.join(' '), true);
+  if (fresh && wanted) seekWanted(problems);
 }
 
 const speedOf = g => ({ ultraBullet: 'bullet', classical: 'rapid', correspondence: 'daily' })[g.speed] ?? g.speed;
@@ -264,6 +265,7 @@ export function drawGames() {
   const shown = games.filter(g => (!account || g.account === accounts[account]) && (!speed || speedOf(g) === speed) && (!result || outcome(g) === result));
   $('games').replaceChildren(...shown.map(g => row(g, reviewed[g.id])));
   drawSpot();
+  openWanted();
   say('games-status', shown.length ? '' : games.length ? 'None of the loaded games match. Load older games or change the filters.' : accounts.length ? 'No standard chess games found.' : '');
 }
 
@@ -274,6 +276,64 @@ function openGame(g) {
   try {
     open(toGame(g), isBlack(g));
   } catch (e) { say(g.account ? 'games-status' : 'paste-status', e.message, true); }
+}
+
+/* ---------- A game picked with the browser extension (#game=live/123) ---------- */
+
+let wanted = null; // {kind, id, searched}
+const DEEP = 1000; // how many games back to look
+const numberOf = (g, kind) => g.account?.site === 'chesscom' ? +(g.id.match(`/${kind}/(\\d+)$`)?.[1] ?? 0) : 0;
+const isWanted = g => numberOf(g, wanted.kind) === wanted.id;
+
+function sayWanted(text) {
+  $('wanted').hidden = !text;
+  $('wanted').textContent = text;
+}
+
+/** Reads the link the page was opened with. Called once the other screens are ready. */
+export function followLink() {
+  const [, kind, id, user] = location.hash.match(/^#game=(live|daily)\/(\d+)(?:&user=([\w-]+))?$/) ?? [];
+  if (!id) return;
+  wanted = { kind, id: +id };
+  if (accounts.some(a => a.site === 'chesscom')) {
+    sayWanted('Looking for your game…');
+    return openWanted();
+  }
+  sayWanted('Connect your Chess.com username below to open your game. You only do this once.');
+  showForm(true);
+  $('site').value = 'chesscom';
+  $('username').value = user ?? '';
+  $('username').focus();
+}
+
+/** Opens the game as soon as it is in the list, unless the visitor is busy on another screen. */
+function openWanted(found = wanted && games.find(isWanted)) {
+  if (!found || $('home').hidden) return;
+  wanted = null;
+  sayWanted('');
+  history.replaceState(history.state, '', location.pathname + location.search); // a reload shouldn't open it again
+  openGame(found);
+}
+
+/** The newest games don't have it: it is either older, or so new that Chess.com hasn't listed it. */
+async function seekWanted(problems) {
+  if (!accounts.some(a => a.site === 'chesscom')) return;
+  if (problems.length) return sayWanted("Your game couldn't be loaded. Press Refresh to try again.");
+  const { kind, id, searched } = wanted, target = wanted;
+  // Live games are numbered in the order they start; daily games last for days, so their numbers say little.
+  const newest = Math.max(0, ...games.map(g => numberOf(g, kind)));
+  const old = kind === 'daily' || !newest || id < newest;
+  if (old && !searched) {
+    sayWanted('Looking through your older games…');
+    const feeds = accounts.filter(a => a.site === 'chesscom').map(account => ({ account, queue: [], more: () => SITES.chesscom.games(account.user, 100) }));
+    const { batch } = await takeNewest(feeds, 1, { wanted: g => numberOf(g, kind) === id, most: DEEP });
+    if (wanted !== target) return;
+    if (batch.length) return openWanted(batch[0]);
+    wanted.searched = true;
+  }
+  sayWanted(`${old ? `That game isn't in the last ${DEEP.toLocaleString()} games of your connected accounts.`
+    : "Chess.com hasn't listed this game yet. That can take a few minutes after it ends. Keep this page open and the game opens by itself."} If someone else played it, paste its PGN below.`);
+  $('paste').open = true;
 }
 
 /* ---------- Pasted games ---------- */

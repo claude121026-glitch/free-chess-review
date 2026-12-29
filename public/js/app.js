@@ -5,7 +5,7 @@ import { Board, pieceSvg } from './board.js';
 import { count } from './count.js';
 import { $, button, el, store } from './dom.js';
 import { EnginePool, LiveEngine } from './engine.js';
-import { drawGames, initHome } from './home.js';
+import { drawGames, followLink, initHome } from './home.js';
 import { parseText } from './import.js';
 import { collectMistakes, drawPuzzleHome, initPuzzles, leavePuzzles, openPuzzles } from './puzzles.js';
 import { initOpenings, learnLine, leaveOpenings, openOpenings, playOut } from './openings.js';
@@ -694,6 +694,7 @@ initReport({
 });
 initStudy(() => push('study'));
 history.replaceState({ screen: 'home' }, '');
+followLink();
 
 // Keeps the app in the browser for fast loads (see sw.js). Not on localhost, where edits should show at once.
 if (navigator.serviceWorker && location.hostname !== 'localhost') {

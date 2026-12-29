@@ -1,0 +1,14 @@
+{
+  "manifest_version": 3,
+  "name": "Free Chess Review",
+  "version": "1.0.0",
+  "description": "Adds a button to your finished games on Chess.com that opens them in a free analysis. Not affiliated with Chess.com.",
+  "homepage_url": "https://free-chess-review.pages.dev/",
+  "icons": { "16": "icons/16.png", "48": "icons/48.png", "128": "icons/128.png" },
+  "action": { "default_title": "Analyse this game (once it is finished)" },
+  "permissions": ["activeTab"],
+  "background": { "service_worker": "toolbar.js" },
+  "content_scripts": [
+    { "matches": ["https://www.chess.com/*"], "js": ["link.js", "button.js"], "run_at": "document_idle" }
+  ]
+}
