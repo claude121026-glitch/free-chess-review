@@ -73,6 +73,21 @@ function disconnect(a) {
   refresh();
 }
 
+/** The box starts ticked, so this question is where the player decides. Only "Yes, share it" shares anything; closing it means no. */
+function askToShare({ user }) {
+  const box = $('ask-share');
+  $('ask-share-name').textContent = user;
+  box.returnValue = '';
+  box.showModal();
+  box.focus(); // on neither answer, so a second Enter doesn't choose one
+  return new Promise(done => box.addEventListener('close', () => {
+    const yes = box.returnValue === 'yes';
+    store.set('share-name', yes); // the box for the next account starts with this answer
+    $('share-name').checked = yes;
+    done(yes);
+  }, { once: true }));
+}
+
 async function connect(site, user) {
   const connected = accounts.find(a => same(a, { site, user }));
   if (connected) return say('connect-status', `${connected.user} is already connected.`, true);
@@ -85,7 +100,13 @@ async function connect(site, user) {
     const account = { site, ...profile };
     accounts.push(account);
     count('connect');
-    if ($('share-name').checked) shareName(account).then(token => {
+    store.set('accounts', accounts);
+    $('username').value = '';
+    say('connect-status', '');
+    showForm(false);
+    drawAccounts();
+    refresh(new Map([[account, first]]));
+    if (canShareName() && $('share-name').checked && await askToShare(account)) shareName(account).then(token => {
       if (!token) return say('connect-status', `${account.user} is connected, but the username couldn't be shared.`);
       if (!accounts.includes(account)) return takeBack(token); // disconnected meanwhile
       account.token = token;
@@ -93,13 +114,6 @@ async function connect(site, user) {
       store.set('accounts', accounts);
       drawAccounts();
     });
-    $('share-name').checked = false;
-    store.set('accounts', accounts);
-    $('username').value = '';
-    say('connect-status', '');
-    showForm(false);
-    drawAccounts();
-    refresh(new Map([[account, first]]));
   } catch (e) { say('connect-status', e.message, true); }
   $('connect').disabled = false;
 }
@@ -378,6 +392,7 @@ export function initHome(onOpen) {
   $('depth').onchange = e => store.set('depth', e.target.value);
 
   $('share-name-row').hidden = !canShareName();
+  $('share-name').checked = store.get('share-name', true);
   takeBack();
   games = savedGames();
   drawAccounts();

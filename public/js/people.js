@@ -1,4 +1,4 @@
-// Sharing a username with the site's maker. It happens only for players who tick the box, and can be undone.
+// Sharing a username with the site's maker. It happens only for players who say yes when asked, and can be undone.
 import { store } from './dom.js';
 
 /** A copy of the site on localhost has nobody to share with. */

@@ -580,3 +580,12 @@ progress::-moz-progress-bar { background: var(--mark); }
 .share a.button { display: inline-flex; align-items: center; min-height: 2.6rem; padding: .5rem .9rem; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); font-weight: 550; text-decoration: none; }
 .share a.button:hover { border-color: var(--accent); }
 .share [role=status] { margin: .5rem 0 0; font-weight: 550; }
+
+/* The question about sharing a username. Both answers look the same on purpose. */
+#ask-share { width: min(28rem, calc(100vw - 1.5rem)); border: 1px solid var(--line); border-radius: var(--r); padding: 1.25rem; background: var(--bg); color: var(--ink); }
+#ask-share::backdrop { background: rgb(0 0 0 / .6); }
+#ask-share:focus-visible { outline: none; }
+#ask-share h2 { margin: 0 0 .5rem; }
+#ask-share p { margin: 0 0 .75rem; }
+#ask-share .row { margin-top: 1rem; }
+#ask-share button { flex: 1 1 11rem; }

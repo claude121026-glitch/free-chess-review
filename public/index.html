@@ -68,6 +68,14 @@
   <button type="button" data-nav="openings"><svg class="i" aria-hidden="true"><use href="#i-openings"/></svg><span>Openings</span></button>
   <button type="button" data-nav="analysis"><svg class="i" aria-hidden="true"><use href="#i-analysis"/></svg><span>Board</span></button>
 </nav>
+<dialog id="ask-share" tabindex="-1" aria-labelledby="ask-share-title">
+  <form method="dialog">
+    <h2 id="ask-share-title">Share your username?</h2>
+    <p>The person who makes this site would see that <b id="ask-share-name"></b> uses it, and how often you use each feature, such as games analysed and puzzles solved. Never which games.</p>
+    <p class="hint">Everything works the same either way. You can stop sharing at any time. <a href="privacy.html" target="_blank">Privacy</a></p>
+    <div class="row"><button value="no">No, keep it private</button><button value="yes">Yes, share it</button></div>
+  </form>
+</dialog>
 <main id="home">
   <div class="hero">
     <div class="intro">
@@ -89,7 +97,7 @@
             <button id="connect" class="primary">Connect</button>
           </div>
           <p class="hint">Only your public username is needed. Never enter your chess password here.</p>
-          <label id="share-name-row" class="tick" hidden><input type="checkbox" id="share-name" autocomplete="off"> <span>Let the site's maker see my username and how often I use each feature, such as games analysed and puzzles solved. Never which games. Optional, and you can stop it at any time.</span></label>
+          <label id="share-name-row" class="tick" hidden><input type="checkbox" id="share-name" autocomplete="off" checked> <span>Let the site's maker see my username and how often I use each feature, such as games analysed and puzzles solved. Never which games. You'll be asked to confirm.</span></label>
           <p id="connect-status" role="status"></p>
         </form>
       </section>
