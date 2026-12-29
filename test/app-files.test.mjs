@@ -15,3 +15,8 @@ test('every app file is kept by the service worker and preloaded by the page', (
   for (const f of preloaded) assert.ok(kept.includes(f), f);
   for (const f of kept) assert.ok(existsSync(at(f)), f);
 });
+
+test('the box for sharing a username is not ticked in the page itself, because older scripts share without asking', () => {
+  const box = readFileSync(at('index.html'), 'utf8').match(/<input[^>]*id="share-name"[^>]*>/)[0];
+  assert.doesNotMatch(box, /\bchecked\b/);
+});

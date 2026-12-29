@@ -76,6 +76,7 @@ function disconnect(a) {
 /** The box starts ticked, so this question is where the player decides. Only "Yes, share it" shares anything; closing it means no. */
 function askToShare({ user }) {
   const box = $('ask-share');
+  if (!box) return false; // an older copy of the page, without the question
   $('ask-share-name').textContent = user;
   box.returnValue = '';
   box.showModal();
@@ -392,6 +393,7 @@ export function initHome(onOpen) {
   $('depth').onchange = e => store.set('depth', e.target.value);
 
   $('share-name-row').hidden = !canShareName();
+  // Ticked here and not in the page: a browser that still has an older home.js would share without asking.
   $('share-name').checked = store.get('share-name', true);
   takeBack();
   games = savedGames();
