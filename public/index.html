@@ -11,14 +11,17 @@
 <meta property="og:url" content="https://free-chess-review.pages.dev/">
 <meta property="og:title" content="Find out why you lose at chess">
 <meta property="og:description" content="Connect your Chess.com or Lichess username and see what costs you games. Free game analysis, puzzles and opening practice. No sign-up.">
-<meta property="og:image" content="https://free-chess-review.pages.dev/preview.png">
+<meta property="og:image" content="https://free-chess-review.pages.dev/preview.png?v=2">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="A chess board with a blunder marked and a better move shown">
+<meta property="og:image:alt" content="A chess board with a missed chance marked and a better move shown">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' rx='3' fill='%231f5f8b'/><path d='M3 11l3-4 3 2 4-5' stroke='white' stroke-width='1.8' fill='none'/></svg>">
 <link rel="preconnect" href="https://api.chess.com" crossorigin>
 <meta name="theme-color" content="#1c5682">
+<link rel="manifest" href="app.webmanifest">
+<link rel="apple-touch-icon" href="icons/180.png">
+<meta name="apple-mobile-web-app-title" content="Chess Review">
 <link rel="preload" href="vendor/hanken-grotesk.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
 <link rel="modulepreload" href="js/app.js">
@@ -35,6 +38,7 @@
 <link rel="modulepreload" href="js/material.js">
 <link rel="modulepreload" href="js/openings.js">
 <link rel="modulepreload" href="js/people.js">
+<link rel="modulepreload" href="js/phone.js">
 <link rel="modulepreload" href="js/plan.js">
 <link rel="modulepreload" href="js/puzzle-core.js">
 <link rel="modulepreload" href="js/puzzles.js">
@@ -123,6 +127,8 @@
     <button type="button" id="home-openings" class="sq"><b>Practise openings</b> <small>Learn lines by heart</small><svg viewBox="0 0 40 40" aria-hidden="true"><use href="vendor/pieces.svg#wp"/></svg></button>
     <button type="button" id="home-play" class="sq"><b>Play Stockfish</b> <small>Five levels</small><svg viewBox="0 0 40 40" aria-hidden="true"><use href="vendor/pieces.svg#bk"/></svg></button>
   </section>
+
+  <div class="get-app" hidden></div>
 
   <div class="lower">
   <section id="games-section" aria-labelledby="games-title" hidden>
@@ -217,6 +223,7 @@
       <p id="waiting" class="hint">Your results appear here as soon as Stockfish has looked at every move.</p>
       <div id="accuracy" hidden></div>
       <div id="next-step"></div>
+      <div class="get-app" hidden></div>
       <table id="phases" hidden></table>
       <table id="counts" hidden></table>
     </div>

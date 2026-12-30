@@ -9,6 +9,7 @@ import { drawGames, followLink, initHome } from './home.js';
 import { parseText } from './import.js';
 import { collectMistakes, drawPuzzleHome, initPuzzles, leavePuzzles, openPuzzles } from './puzzles.js';
 import { initOpenings, learnLine, leaveOpenings, openOpenings, playOut } from './openings.js';
+import { initPhone, offerApp } from './phone.js';
 import { drawPremium, initPlan, openPremium } from './plan.js';
 import { initReport, leaveReport, makeWay, openReport } from './report.js';
 import { explain, judge, weakMoves } from './explain.js';
@@ -201,6 +202,7 @@ async function runReview(depth) {
     store.set('accuracy2', Object.fromEntries([...others, [game.id, [w, b]]].slice(-500)));
   }
   collectMistakes(game, s.review, s.evals);
+  offerApp();
   buildMoves();
   drawSummary();
   render();
@@ -685,6 +687,7 @@ initReport({
   playOut: (moves, side, from) => { push('openings'); playOut(moves, side, from); },
 });
 initStudy(() => push('study'));
+initPhone();
 history.replaceState({ screen: 'home' }, '');
 followLink();
 

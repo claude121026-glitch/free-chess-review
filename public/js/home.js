@@ -2,7 +2,8 @@
 import { Board } from './board.js';
 import { count } from './count.js';
 import { $, button, el, store } from './dom.js';
-import { SITES, parsePgn, parseText } from './import.js';
+import { SITES, lichessGame, parsePgn, parseText } from './import.js';
+import { inApp, sharedGame } from './phone.js';
 import { canShareName, shareName, takeBack } from './people.js';
 
 const SAMPLE = `[White "Paul Morphy"]
@@ -153,6 +154,7 @@ async function check() {
   const before = new Set(games.map(g => g.id));
   peeks = 0;
   await refresh();
+  if (inApp()) openNewest();
   if ($('games-status').textContent) return; // a problem, or a newer check still running
   const added = before.size && games.filter(g => !before.has(g.id)).length;
   tell(added ? `${added} new ${added === 1 ? 'game' : 'games'}.` : ageOf(Math.min(...feeds.map(f => f.updated ?? Infinity))));
@@ -295,9 +297,20 @@ function openGame(g) {
   } catch (e) { say(g.account ? 'games-status' : 'paste-status', e.message, true); }
 }
 
-/* ---------- A game picked with the browser extension (#game=live/123) ---------- */
+/* ---------- The app on the home screen ---------- */
+
+/** Opens the newest game by itself, once, if it hasn't been analysed and the player isn't busy with something else. */
+function openNewest() {
+  const [g] = games, busy = $('home').hidden || wanted || fetching || document.querySelector('dialog[open]') || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName) || scrollY > innerHeight / 2;
+  if (!g || busy || store.get('accuracy2', {})[g.id] || store.get('app-opened', '') === g.id) return;
+  store.set('app-opened', g.id);
+  openGame(g);
+}
+
+/* ---------- A game picked with the browser extension (#game=live/123) or sent with a phone's Share button ---------- */
 
 let wanted = null; // {kind, id, searched}
+let fetching = false; // a shared Lichess game is on its way
 const DEEP = 1000; // how many games back to look
 const numberOf = (g, kind) => g.account?.site === 'chesscom' ? +(g.id.match(`/${kind}/(\\d+)$`)?.[1] ?? 0) : 0;
 const isWanted = g => numberOf(g, wanted.kind) === wanted.id;
@@ -309,7 +322,10 @@ function sayWanted(text) {
 
 /** Reads the link the page was opened with. Called once the other screens are ready. */
 export function followLink() {
-  const [, kind, id] = location.hash.match(/^#game=(live|daily)\/(\d+)$/) ?? [];
+  const sent = new URLSearchParams(location.search), text = ['title', 'text', 'url'].map(k => sent.get(k) ?? '').join('\n').trim();
+  if (text) history.replaceState(history.state, '', location.pathname); // what was shared doesn't stay in the address
+  const shared = text ? sharedGame(text) : null, [, kind, id] = shared?.id ? [, shared.kind, shared.id] : location.hash.match(/^#game=(live|daily)\/(\d+)$/) ?? [];
+  if (text && !id) return openShared(shared);
   if (!id) return;
   wanted = { kind, id: +id };
   if (accounts.some(a => a.site === 'chesscom')) {
@@ -320,6 +336,25 @@ export function followLink() {
   showForm(true);
   $('site').value = 'chesscom';
   $('username').focus();
+}
+
+/** Something else than a Chess.com game came through the Share button. */
+async function openShared(shared) {
+  if (shared?.pgn) return pasteIt(shared.pgn);
+  if (!shared) return sayWanted("There was no game in what you shared. Share the game's link or its PGN.");
+  sayWanted('Loading your game…');
+  fetching = true;
+  try {
+    const pgn = await lichessGame(shared.lichess);
+    sayWanted('');
+    if (!$('home').hidden) pasteIt(pgn);
+  } catch (e) { sayWanted(e.message); }
+  fetching = false;
+}
+function pasteIt(text) {
+  $('paste').open = true;
+  $('pgn').value = text;
+  openText(text);
 }
 
 /** Opens the game as soon as it is in the list, unless the visitor is busy on another screen. */

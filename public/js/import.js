@@ -113,6 +113,16 @@ async function lichessProfile(user) {
   return { user: info.username, avatar: null, ratings };
 }
 
+/** One finished game by its number, as PGN. */
+export async function lichessGame(id) {
+  const res = await fetch(`https://lichess.org/game/export/${id}?clocks=true&literate=false`, { headers: { Accept: 'application/x-chess-pgn' } }).catch(() => null);
+  if (!res?.ok) throw new Error(res?.status === 404 ? "Lichess doesn't have that game." : "The game couldn't be loaded from Lichess. Try again in a minute.");
+  const pgn = await res.text();
+  // No engine help while a game is being played.
+  if (/\[Result "\*"\]/.test(pgn)) throw new Error('That game is still being played. Share it again once it is over.');
+  return pgn;
+}
+
 export const SITES = {
   chesscom: { name: 'Chess.com', profile: chessComProfile, games: chessComGames },
   lichess: { name: 'Lichess', profile: lichessProfile, games: lichessGames },

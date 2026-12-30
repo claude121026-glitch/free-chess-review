@@ -75,6 +75,9 @@ h2 { font-size: 1.3rem; font-weight: 700; line-height: 1.2; letter-spacing: -.01
 .hero .bad { color: #ffd3cd; }
 #connect-form select, #username { color: var(--ink); border-color: transparent; min-height: 3rem; }
 #connect { min-height: 3rem; padding-inline: 1.3rem; }
+.get-app { background: var(--surface); border-radius: 10px; padding: .9rem 1rem; margin: 1rem 0; }
+#home > .get-app { margin: 1rem; }
+.get-app p { margin: 0 0 .7rem; }
 #connect-form { max-width: 34rem; }
 #username { flex: 1 1 9rem; min-width: 0; }
 #account-list { list-style: none; margin: 0 0 .5rem; padding: 0; }
