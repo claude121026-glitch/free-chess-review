@@ -301,7 +301,7 @@ function openGame(g) {
 
 /** Opens the newest game by itself, once, if it hasn't been analysed and the player isn't busy with something else. */
 function openNewest() {
-  const [g] = games, busy = $('home').hidden || wanted || fetching || document.querySelector('dialog[open]') || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName) || scrollY > innerHeight / 2;
+  const [g] = games, busy = $('home').hidden || !$('wanted').hidden || document.querySelector('dialog[open]') || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName) || scrollY > innerHeight / 2;
   if (!g || busy || store.get('accuracy2', {})[g.id] || store.get('app-opened', '') === g.id) return;
   store.set('app-opened', g.id);
   openGame(g);
@@ -410,7 +410,9 @@ export function initHome(onOpen) {
   $('more').onclick = () => loadBatch();
   // Coming back from a game on another tab: pick it up without pressing Refresh.
   document.addEventListener('visibilitychange', () => {
-    if (!document.hidden && accounts.length && games.length <= BATCH && Date.now() - loadedAt > 10000) check();
+    if (document.hidden || !accounts.length || games.length > BATCH || Date.now() - loadedAt <= 10000) return;
+    if (!wanted && !fetching) sayWanted(''); // read by now
+    check();
   });
   setInterval(peek, 60000);
   for (const id of ['filter-account', 'filter-speed', 'filter-result']) $(id).onchange = drawGames;
