@@ -17,7 +17,9 @@ const registration = async () => {
   return kept && (kept.active ? kept : navigator.serviceWorker.ready);
 };
 const bytes = s => Uint8Array.from(atob(s.replaceAll('-', '+').replaceAll('_', '/')), c => c.charCodeAt(0));
-let problem = '';
+let problem = '', busy = false;
+/** Browsers can wait until the page has loaded completely, which never happens on a broken connection. */
+const inTime = work => Promise.race([work, new Promise((_, no) => setTimeout(() => no(new Error('This is taking too long. Reload the page and try again.')), 20000))]);
 
 /** Tells the server which players this browser wants alerts for. */
 async function tell(sub) {
@@ -30,14 +32,19 @@ async function tell(sub) {
 /** From a button: browsers only ask the player about alerts after a click. */
 export async function turnOn() {
   problem = '';
+  busy = true;
+  drawAlerts();
   try {
     if (await Notification.requestPermission() !== 'granted') throw new Error(Notification.permission === 'denied' ? "Your browser is set to block alerts from this site. You can change that in the browser's site settings." : '');
-    const reg = await registration();
+    // On a slow connection the page may not have set this up yet (see the end of app.js).
+    if (location.hostname !== 'localhost') await navigator.serviceWorker.register(new URL('../sw.js', import.meta.url)).catch(() => {});
+    const reg = await inTime(registration());
     if (!reg) throw new Error('Reload the page once and try again.');
-    const sub = await reg.pushManager.getSubscription() ?? await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: bytes(KEY) })
-      .catch(() => { throw new Error("This browser couldn't sign up for alerts."); });
+    const sub = await reg.pushManager.getSubscription() ?? await inTime(reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: bytes(KEY) })
+      .catch(() => { throw new Error("This browser couldn't sign up for alerts."); }));
     await tell(sub);
   } catch (e) { problem = e instanceof TypeError ? "Alerts couldn't be turned on. Check your connection." : e.message; }
+  busy = false;
   drawAlerts();
 }
 
@@ -70,9 +77,10 @@ export function drawAlerts() {
   const box = document.getElementById('alerts');
   if (!box) return; // an older copy of the page
   const on = alertsOn();
-  box.hidden = !on && !canAlert() && !problem;
+  box.hidden = !on && !canAlert() && !problem && !busy;
   if (box.hidden) return;
   box.replaceChildren(...on ? [el('p', {}, 'You get an alert when you finish playing on Chess.com. ', button('Turn off alerts', turnOff, 'link'))]
+    : busy ? [el('p', { role: 'status', textContent: 'Turning on alerts…' })]
     : [canAlert() && el('p', {}, button('Alert me when I finish playing', turnOn, 'link')),
       el('p', { className: problem ? 'hint bad' : 'hint', role: 'status', textContent: problem || WHY })].filter(Boolean));
 }
