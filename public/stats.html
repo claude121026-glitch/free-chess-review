@@ -19,6 +19,7 @@
   <h1>Site use</h1>
   <p id="state" role="status">Loading…</p>
   <div id="totals" class="wide"></div>
+  <p id="alerts"></p>
   <section id="people" hidden><h2>People who shared their username</h2><div id="names" class="wide"></div>
     <p class="hint">Only people who agreed to share are here. A dash means they agreed to share only their username and reports. Nobody checks that a name is really theirs. A name goes when its owner takes it back, or after a year without use.</p></section>
   <section id="results" hidden><h2>What reports show</h2>
@@ -32,7 +33,7 @@
   import { $, el, store } from './js/dom.js';
   import { CAUSES, PHASES, VERSION } from './js/report-core.js';
   const ROWS = [['new', 'New people'], ['active', 'People who used it'], ['connect', 'Accounts connected'], ['review', 'Games reviewed'],
-    ['report', 'Reports made'], ['puzzle', 'Puzzles solved'], ['line', 'Opening lines finished'], ['share', 'Reports shared']];
+    ['report', 'Reports made'], ['puzzle', 'Puzzles solved'], ['line', 'Opening lines finished'], ['share', 'Reports shared'], ['alert', 'Alerts opened']];
   const table = (head, rows) => el('table', { className: 'facts' },
     el('thead', {}, el('tr', {}, el('td'), ...head.map(textContent => el('th', { scope: 'col', textContent })))),
     el('tbody', {}, ...rows.map(([name, ...cells]) => el('tr', {}, el('th', { scope: 'row' }, name), ...cells.map(textContent => el('td', { textContent }))))));
@@ -47,6 +48,13 @@
       [el('a', { href: SITE[p.site][1] + encodeURIComponent(p.user), target: '_blank', rel: 'noopener noreferrer', textContent: p.user }), SITE[p.site][0], ...[p.reviews, p.reports, p.puzzles, p.lines, p.shares].map((n, i) => p.features || i === 1 ? n : '–'), date(p.since), p.features || p.reports ? date(p.last) : '–']))
       : el('p', { textContent: people ? 'Nobody yet.' : "The names couldn't be loaded. Try again in a minute." }));
     $('people').hidden = false;
+  }
+
+  async function alerts(key) {
+    const res = await fetch('api/alerts', { headers: { Authorization: `Bearer ${key}` } }).catch(() => null);
+    if (!res?.ok) return;
+    const { browsers, players } = await res.json();
+    $('alerts').textContent = `Alerts are on in ${browsers} ${browsers === 1 ? 'browser' : 'browsers'}, for ${players} ${players === 1 ? 'player' : 'players'}.`;
   }
 
   let totals = [];
@@ -86,6 +94,7 @@
     store.set('statsKey', key); // so the key can leave the address bar
     history.replaceState(null, '', location.pathname);
     names(key);
+    alerts(key);
     results(key);
     const { today, uses } = await res.json();
     const sum = (id, from) => uses.reduce((t, u) => t + (u.id === id && u.day >= from ? u.n : 0), 0).toLocaleString('en-IN');
@@ -93,7 +102,7 @@
     $('totals').replaceChildren(table(['Today', 'Last 7 days', 'All time'], ROWS.map(([id, name]) =>
       [name, sum(id, today), ...(id === 'active' ? ['–', '–'] : [sum(id, daysBefore(today, 6)), sum(id, '')])])));
     const days = [...new Set(uses.map(u => u.day))].slice(0, 30);
-    $('days').replaceChildren(table(['New', 'Used it', 'Accounts', 'Reviews', 'Reports', 'Puzzles', 'Lines', 'Shares'], days.map(d =>
+    $('days').replaceChildren(table(['New', 'Used it', 'Accounts', 'Reviews', 'Reports', 'Puzzles', 'Lines', 'Shares', 'Alerts opened'], days.map(d =>
       [new Date(d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'UTC' }), ...ROWS.map(([id]) => uses.find(u => u.day === d && u.id === id)?.n ?? 0)])));
     $('by-day').hidden = !days.length;
     $('state').textContent = days.length ? `Counted since ${new Date(uses.at(-1).day).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })}. Days follow India time.` : 'Nothing counted yet.';

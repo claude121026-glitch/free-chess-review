@@ -1,4 +1,5 @@
 // Home screen: connected accounts, their games, and pasted positions.
+import { checkAlerts, drawAlerts } from './alerts.js';
 import { Board } from './board.js';
 import { count } from './count.js';
 import { $, button, el, store } from './dom.js';
@@ -41,6 +42,7 @@ function drawAccounts() {
         el('p', { className: 'ratings' }, ...(ratings.length ? ratings : ['No rated games yet'])),
         a.token && el('p', { className: 'sharing' }, `The site's maker can see this username${a.features ? ' and how much you use each feature' : ''}. `, button('Stop sharing', () => stopSharing(a), 'link'))), off);
   }));
+  drawAlerts();
   $('games-section').hidden = !accounts.length;
   const picked = $('filter-account').value;
   $('filter-account').replaceChildren(el('option', { value: '', textContent: 'All accounts' }),
@@ -71,6 +73,7 @@ function disconnect(a) {
   saveGames();
   drawAccounts();
   if (!accounts.length) showForm(true);
+  checkAlerts();
   refresh();
 }
 
@@ -107,6 +110,7 @@ async function connect(site, user) {
     say('connect-status', '');
     showForm(false);
     drawAccounts();
+    checkAlerts();
     refresh(new Map([[account, first]]));
     if (canShareName() && $('share-name').checked && await askToShare(account)) shareName(account).then(token => {
       if (!token) return say('connect-status', `${account.user} is connected, but the username couldn't be shared.`);

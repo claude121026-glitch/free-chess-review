@@ -1,0 +1,15 @@
+# Sends the alerts (worker.js). Publish with: npx wrangler deploy --config alerts/wrangler.toml
+# It needs the secret VAPID_KEY: the private key that belongs to KEY in public/js/alerts.js, as a JWK.
+name = "chess-review-alerts"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+workers_dev = false
+preview_urls = false
+
+[triggers]
+crons = ["* * * * *"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "chess-review-uses"
+database_id = "72fa1318-dd73-4c8e-a9f6-615a7378f86a"

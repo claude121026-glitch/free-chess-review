@@ -17,6 +17,7 @@ No sign-up and no password. Enter a public username, or paste a game. Stockfish 
 - **Openings:** 49 lines to learn with arrows, then from memory, then against Stockfish.
 - **Play and analyse:** five Stockfish levels, and a board for any PGN or FEN.
 - **On your phone:** add it to your home screen and it opens on your newest game. On Android you can also send a game to it with the Share button.
+- **Alerts:** if you turn them on, you get one alert when you finish playing on Chess.com, and it opens the game here.
 - **Browser extension:** a button on your finished Chess.com games that opens them here. For now you load it yourself from [`extension/`](extension/README.md).
 
 ![A missed chance explained, with the better move shown on the board](docs/review.png)

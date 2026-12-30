@@ -2,6 +2,7 @@
 import { Chess } from '../vendor/chess.js';
 import { analyseGame } from './analysis.js';
 import { Board, pieceSvg } from './board.js';
+import { checkAlerts, fromAlert } from './alerts.js';
 import { count } from './count.js';
 import { $, button, el, store } from './dom.js';
 import { EnginePool, LiveEngine } from './engine.js';
@@ -689,7 +690,9 @@ initReport({
 initStudy(() => push('study'));
 initPhone();
 history.replaceState({ screen: 'home' }, '');
+fromAlert();
 followLink();
+checkAlerts();
 
 // Keeps the app in the browser for fast loads (see sw.js). Not on localhost, where edits should show at once.
 if (navigator.serviceWorker && location.hostname !== 'localhost') {

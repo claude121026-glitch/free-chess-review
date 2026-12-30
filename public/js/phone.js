@@ -1,4 +1,5 @@
 // The site as an app on the phone's home screen: the hint that offers it, and games that arrive through the Share button.
+import { WHY, canAlert, turnOn } from './alerts.js';
 import { button, el, store } from './dom.js';
 
 /** Opened from the home screen, without the browser around it? */
@@ -20,6 +21,17 @@ export function sharedGame(text) {
 let ask = null; // Android's own install question, kept until the player presses the button
 const phone = () => matchMedia('(pointer: coarse)').matches, apple = () => 'standalone' in navigator;
 
+/** Once the app is installed or turned down, the review offers alerts, until they are on or turned down too. */
+function offerAlerts() {
+  const box = document.querySelector('#review .get-app');
+  if (!box?.hidden || !canAlert() || store.get('alert-hint-off', false) || !store.get('reviews', []).length) return;
+  const off = () => { store.set('alert-hint-off', true); box.hidden = true; };
+  box.hidden = false;
+  box.replaceChildren(el('p', {}, el('b', { textContent: 'Get an alert after your next game.' }), ' It comes once you finish playing, and opens the game here, analysed.'),
+    el('p', { className: 'hint', textContent: WHY }),
+    el('div', { className: 'row' }, button('Turn on alerts', async () => { await turnOn(); off(); }, 'primary'), button('Not now', off)));
+}
+
 /** Offers the app where it can be installed: on phones, once a game of a connected account has been analysed, until it is turned down. */
 export function offerApp() {
   const show = phone() && !inApp() && (ask || apple()) && !store.get('app-hint-off', false) && store.get('accounts', []).length && store.get('reviews', []).length;
@@ -39,6 +51,7 @@ export function offerApp() {
       ask ? '' : el('p', { textContent: "Tap your browser's Share button, then “Add to Home Screen”. Connect your username once more in the app." }),
       el('div', { className: 'row' }, ask && button('Add to home screen', add, 'primary'), button(ask ? 'Not now' : 'Hide this', off)));
   }
+  offerAlerts();
 }
 
 export function initPhone() {
