@@ -25,6 +25,31 @@ test('each use adds one to its own total for the day', async () => {
   assert.deepEqual(await s.totals(), { active: 1, new: 1, puzzle: 1, review: 2 });
 });
 
+test('a browser is a solver once a day, however many puzzles it solves', async () => {
+  const s = site(), kept = new Map(), sent = [];
+  const old = Object.fromEntries(['localStorage', 'location', 'navigator', 'fetch', 'Date'].map(k => [k, Object.getOwnPropertyDescriptor(globalThis, k)]));
+  const put = (k, value) => Object.defineProperty(globalThis, k, { value, configurable: true, writable: true });
+  put('localStorage', { getItem: k => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v) });
+  put('location', { hostname: 'chess.test' });
+  put('navigator', {});
+  put('fetch', async (url, { body }) => { sent.push(body); });
+  try {
+    const { count } = await import('../public/js/count.js');
+    const RealDate = old.Date.value, on = day => put('Date', class extends RealDate { constructor(...a) { super(...(a.length ? a : [`${day}T12:00:00`])); } });
+    on('2026-12-31');
+    for (const id of ['review', 'puzzle', 'puzzle', 'report']) count(id);
+    on('2027-01-01');
+    for (const id of ['puzzle', 'puzzle']) count(id);
+    assert.deepEqual(sent, ['review new active', 'puzzle solver', 'puzzle', 'report', 'puzzle active solver', 'puzzle']);
+    globalThis.localStorage.setItem = () => { throw new Error('blocked'); };
+    kept.clear();
+    count('puzzle');
+    assert.equal(sent.at(-1), 'puzzle');
+  } finally { for (const [k, d] of Object.entries(old)) d ? Object.defineProperty(globalThis, k, d) : delete globalThis[k]; }
+  for (const body of sent) assert.equal(await s.post(body), 204);
+  assert.deepEqual(await s.totals(), { active: 2, new: 1, puzzle: 5, report: 1, review: 1, solver: 2 });
+});
+
 test('unknown words, long texts and other sites add nothing', async () => {
   const s = site();
   assert.equal(await s.post('review boogyman'), 400);

@@ -3,13 +3,18 @@
 import { store } from './dom.js';
 import { used } from './people.js';
 
-/** 'new' the first time this browser uses the site, 'active' the first time each day. The browser remembers which were sent. */
-function firsts() {
-  const last = store.get('counted', ''), today = new Date().toDateString();
-  if (last === today) return [];
-  store.set('counted', today);
-  if (store.get('counted', '') !== today) return []; // storage is blocked, so it would count again every time
-  return last ? ['active'] : ['new', 'active'];
+/** What was remembered under `key` before today, or null when it was already today. */
+function firstToday(key) {
+  const last = store.get(key, ''), today = new Date().toDateString();
+  if (last === today) return null;
+  store.set(key, today);
+  return store.get(key, '') === today ? last : null; // storage is blocked, so it would count again every time
+}
+
+/** 'new' the first time this browser uses the site, 'active' the first time each day, and 'solver' with its first solved puzzle that day. The browser remembers which were sent. */
+function firsts(id) {
+  const last = firstToday('counted'), solver = id === 'puzzle' && firstToday('solved-on') !== null;
+  return [...(last === null ? [] : last ? ['active'] : ['new', 'active']), ...(solver ? ['solver'] : [])];
 }
 
 /** Is this visitor counted? The owner's browsers are left out (see stats.html), and so are copies of the site on localhost. */
@@ -19,5 +24,5 @@ export const counted = () => location.hostname !== 'localhost' && !navigator.web
 export function count(id) {
   used(id);
   if (!counted()) return;
-  fetch(new URL('../api/count', import.meta.url), { method: 'POST', body: [id, ...firsts()].join(' '), keepalive: true }).catch(() => {});
+  fetch(new URL('../api/count', import.meta.url), { method: 'POST', body: [id, ...firsts(id)].join(' '), keepalive: true }).catch(() => {});
 }

@@ -1,5 +1,5 @@
 // Cloudflare Pages Function for the use counter. It keeps one number per day and part of the site, and nothing about the visitor.
-const IDS = ['new', 'active', 'connect', 'review', 'report', 'puzzle', 'line', 'share', 'alert'];
+const IDS = ['new', 'active', 'connect', 'review', 'report', 'puzzle', 'solver', 'line', 'share', 'alert'];
 const answer = status => new Response(null, { status, headers: { 'Cache-Control': 'no-store' } });
 /** The day in India, where the site is run from. */
 const today = () => new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10);

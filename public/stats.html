@@ -33,7 +33,7 @@
   import { $, el, store } from './js/dom.js';
   import { CAUSES, PHASES, VERSION } from './js/report-core.js';
   const ROWS = [['new', 'New people'], ['active', 'People who used it'], ['back', 'Came back'], ['connect', 'Accounts connected'], ['review', 'Games reviewed'],
-    ['report', 'Reports made'], ['puzzle', 'Puzzles solved'], ['line', 'Opening lines finished'], ['share', 'Reports shared'], ['alert', 'Alerts opened']];
+    ['report', 'Reports made'], ['puzzle', 'Puzzles solved'], ['solver', 'People who solved puzzles'], ['line', 'Opening lines finished'], ['share', 'Reports shared'], ['alert', 'Alerts opened']];
   const table = (head, rows) => el('table', { className: 'facts' },
     el('thead', {}, el('tr', {}, el('td'), ...head.map(textContent => el('th', { scope: 'col', textContent })))),
     el('tbody', {}, ...rows.map(([name, ...cells]) => el('tr', {}, el('th', { scope: 'row' }, name), ...cells.map(textContent => el('td', { textContent }))))));
@@ -101,12 +101,15 @@
     const on = (day, id) => uses.find(u => u.day === day && u.id === id)?.n ?? 0;
     // Everyone new is also 'active' that day, so the others had used the site on an earlier day.
     const back = day => Math.max(0, on(day, 'active') - on(day, 'new'));
-    // Someone who comes back is 'active' again each day, so those can only be added up per day.
+    // Solvers are counted since 31 December 2026, later than puzzles.
+    const solvers = day => on(day, 'solver') || (on(day, 'puzzle') ? '–' : 0);
+    const cell = (day, id) => id === 'back' ? back(day) : id === 'solver' ? solvers(day) : on(day, id);
+    // Someone who comes back is 'active' again each day, and a 'solver' too, so those can only be added up per day.
     $('totals').replaceChildren(table(['Today', 'Last 7 days', 'All time'], ROWS.map(([id, name]) =>
-      [name, id === 'back' ? back(today) : sum(id, today), ...(id === 'active' || id === 'back' ? ['–', '–'] : [sum(id, daysBefore(today, 6)), sum(id, '')])])));
+      [name, cell(today, id).toLocaleString('en-IN'), ...(['active', 'back', 'solver'].includes(id) ? ['–', '–'] : [sum(id, daysBefore(today, 6)), sum(id, '')])])));
     const days = [...new Set(uses.map(u => u.day))].slice(0, 30);
-    $('days').replaceChildren(table(['New', 'Used it', 'Came back', 'Accounts', 'Reviews', 'Reports', 'Puzzles', 'Lines', 'Shares', 'Alerts opened'], days.map(d =>
-      [new Date(d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'UTC' }), ...ROWS.map(([id]) => id === 'back' ? back(d) : on(d, id))])));
+    $('days').replaceChildren(table(['New', 'Used it', 'Came back', 'Accounts', 'Reviews', 'Reports', 'Puzzles', 'Solvers', 'Lines', 'Shares', 'Alerts opened'], days.map(d =>
+      [new Date(d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'UTC' }), ...ROWS.map(([id]) => cell(d, id))])));
     $('by-day').hidden = !days.length;
     $('state').textContent = days.length ? `Counted since ${new Date(uses.at(-1).day).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })}. Days follow India time.` : 'Nothing counted yet.';
     $('note').hidden = false;
