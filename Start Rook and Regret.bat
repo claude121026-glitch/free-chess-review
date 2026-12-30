@@ -1,5 +1,5 @@
 @echo off
-title Chess Review
+title Rook and Regret
 cd /d "%~dp0"
 node serve.mjs --open
 if errorlevel 1 pause

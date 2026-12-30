@@ -100,10 +100,12 @@ export async function drawCard(card) {
 
   c.fillStyle = INK.mark;
   c.fillRect(0, 940, SIZE, SIZE - 940);
-  font(550, 32);
-  text('Find out what costs you games. Free, no sign-up.', PAD, 992, INK.onMark);
-  font(750, 44);
-  text(SITE, PAD, 1044, INK.onMark);
+  font(750, 46);
+  text('Rook and Regret', PAD, 998, INK.onMark);
+  font(700, 32);
+  text(SITE, SIZE - PAD, 998, INK.onMark, 'right');
+  font(550, 30);
+  text('Find out what costs you games. Free, no sign-up.', PAD, 1044, INK.onMark);
   return new Promise((done, fail) => canvas.toBlob(b => b ? done(b) : fail(new Error('no picture')), 'image/png'));
 }
 

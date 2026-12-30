@@ -1,7 +1,7 @@
 {
   "id": "/",
-  "name": "Chess Review",
-  "short_name": "Chess Review",
+  "name": "Rook and Regret",
+  "short_name": "Rook & Regret",
   "description": "Opens on your newest game and shows what went wrong and why.",
   "start_url": "/",
   "scope": "/",

@@ -14,7 +14,7 @@ root.innerHTML = `
     a:hover, button:hover { background: #ffffff1f; opacity: 1; }
     a:focus-visible, button:focus-visible { outline: 2px solid #fff; outline-offset: -3px; }
   </style>
-  <div><a target="_blank" rel="noopener" title="Opens Free Chess Review in a new tab. Not affiliated with Chess.com.">Analyse free</a><button type="button" aria-label="Hide this button for this game" title="Hide">✕</button></div>`;
+  <div><a target="_blank" rel="noopener" title="Opens Rook and Regret in a new tab. Not affiliated with Chess.com.">Analyse free</a><button type="button" aria-label="Hide this button for this game" title="Hide">✕</button></div>`;
 const link = root.querySelector('a');
 let hiddenFor = null; // the game the button was closed on
 

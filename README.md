@@ -1,4 +1,4 @@
-# Chess Review
+# Rook and Regret
 
 **Find out why you lose at chess.** Free game analysis, puzzles and opening practice for Chess.com and Lichess players.
 
@@ -30,7 +30,7 @@ You need [Node.js](https://nodejs.org). There is nothing to install and no build
 npm start
 ```
 
-Then open http://localhost:4173. On Windows you can double-click `Start Chess Review.bat` instead.
+Then open http://localhost:4173. On Windows you can double-click `Start Rook and Regret.bat` instead.
 
 Run the tests with `npm test`.
 

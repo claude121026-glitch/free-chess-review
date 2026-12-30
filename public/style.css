@@ -56,6 +56,8 @@ h2 { font-size: 1.3rem; font-weight: 700; line-height: 1.2; letter-spacing: -.01
 
 /* Home */
 .hero { position: relative; background: var(--field); color: var(--on-field); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: clamp(1.5rem, 4vw, 4rem); align-items: center; padding: clamp(1.5rem, 3.5vw, 3rem) clamp(1rem, 4vw, 4rem); }
+/* Uses up most of the space above the heading, so the page moves down by a few pixels at most. */
+.brand { margin: -.75rem 0 .1rem; color: var(--mark); font-weight: 750; font-size: 1.05rem; line-height: 1.3; letter-spacing: -.01em; }
 /* Sits on top of the corner, so it never moves the rest of the page. */
 .tip { position: absolute; top: .75rem; right: clamp(1rem, 4vw, 4rem); margin: 0; }
 .coffee { display: inline-block; padding: .55rem 1rem; border-radius: var(--r); background: var(--mark); color: var(--on-mark); font-weight: 700; text-decoration: none; }

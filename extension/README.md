@@ -1,7 +1,7 @@
 # Browser extension
 
 Adds an **Analyse free** button to finished games on Chess.com. It opens the game on
-[Free Chess Review](https://free-chess-review.pages.dev/) in a new tab. The toolbar icon does the same.
+[Rook and Regret](https://free-chess-review.pages.dev/) in a new tab. The toolbar icon does the same.
 
 - The button appears only once the result is written under the moves, never during a game.
 - It passes on only the game's number, taken from the page's address. The site then loads the game from Chess.com's public API, which lists finished games only.

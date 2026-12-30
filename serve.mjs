@@ -27,4 +27,4 @@ createServer(async (req, res) => {
   }
 }).on('error', e => {
   if (e.code === 'EADDRINUSE') { console.log(`Already running at ${url}`); open(); } else throw e;
-}).listen(port, '127.0.0.1', () => { console.log(`Chess review: ${url}`); open(); });
+}).listen(port, '127.0.0.1', () => { console.log(`Rook and Regret: ${url}`); open(); });
