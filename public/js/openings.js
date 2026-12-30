@@ -5,6 +5,7 @@ import { count } from './count.js';
 import { $, button, el, store } from './dom.js';
 import { Engine } from './engine.js';
 import { LINES, OPENINGS } from './lines.js';
+import { owedAt } from './material.js';
 import { bump } from './plan.js';
 import { CLASSES, formatScore, terminalScore, topScore, toUci, winChance } from './review.js';
 import { reasons, withReasons } from './explain.js';
@@ -169,9 +170,9 @@ async function turn() {
 
 /** Labels the player's last move, once Stockfish has seen the position before and after it. */
 function judge(after) {
-  const g = G, move = g.chess.history({ verbose: true }).at(-1);
+  const g = G, moves = g.chess.history({ verbose: true }), move = moves.at(-1);
   g.verdict = g.last && move?.color === g.side && g.last.fen === move.before
-    ? labelMove(move, g.last.ev, after, book()) : null;
+    ? labelMove(move, g.last.ev, after, book(), owedAt(moves, moves.length - 1)) : null;
 }
 
 async function gameMove(move) {
@@ -341,7 +342,7 @@ function drawGame(box) {
     if (v) {
       const badge = el('span', { className: 'badge', textContent: CLASSES[v.cls].glyph });
       badge.dataset.cls = v.cls;
-      say.append(badge, el('span', { textContent: v.comment }));
+      say.append(badge, el('span', { textContent: v.comment() }));
     }
     box.append(say);
   }

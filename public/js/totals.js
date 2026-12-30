@@ -2,6 +2,7 @@
 // No username, game, date or id for the visitor is sent. The player can turn it off under the report.
 import { counted } from './count.js';
 import { store } from './dom.js';
+import { VERSION } from './report-core.js';
 
 const MOST = 10; // games of one report, so a player with hundreds doesn't outweigh the rest
 
@@ -44,6 +45,6 @@ export function addTotals(found) {
     const add = addsFor(some.map(f => f.record));
     if (!store.get('added', false)) add.people = 1;
     store.set('added', true);
-    fetch(new URL('../api/totals', import.meta.url), { method: 'POST', body: JSON.stringify({ site, level, add }), keepalive: true }).catch(() => {});
+    fetch(new URL('../api/totals', import.meta.url), { method: 'POST', body: JSON.stringify({ site, level, v: VERSION, add }), keepalive: true }).catch(() => {});
   }
 }

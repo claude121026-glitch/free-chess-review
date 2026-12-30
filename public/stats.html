@@ -30,7 +30,7 @@
 </main>
 <script type="module">
   import { $, el, store } from './js/dom.js';
-  import { CAUSES, PHASES } from './js/report-core.js';
+  import { CAUSES, PHASES, VERSION } from './js/report-core.js';
   const ROWS = [['new', 'New people'], ['active', 'People who used it'], ['connect', 'Accounts connected'], ['review', 'Games reviewed'],
     ['report', 'Reports made'], ['puzzle', 'Puzzles solved'], ['line', 'Opening lines finished'], ['share', 'Reports shared']];
   const table = (head, rows) => el('table', { className: 'facts' },
@@ -52,7 +52,8 @@
   let totals = [];
   async function results(key) {
     const res = await fetch('api/totals', { headers: { Authorization: `Bearer ${key}` } }).catch(() => null);
-    totals = res?.ok ? await res.json() : [];
+    // Older versions of the report judged moves differently, so their totals stay out.
+    totals = res?.ok ? (await res.json()).flatMap(t => t.site.endsWith(`/${VERSION}`) ? [{ ...t, site: t.site.split('/')[0] }] : []) : [];
     const groups = [...new Set(totals.map(t => `${t.site} ${t.level}`))].map(g => g.split(' ')).sort((a, b) => a[0].localeCompare(b[0]) || a[1] - b[1]);
     $('level').replaceChildren(el('option', { value: '', textContent: 'Everyone' }),
       ...groups.map(([site, from]) => el('option', { value: `${site} ${from}`, textContent: `${SITE[site][0]}, rated ${from} to ${+from + 199}` })));

@@ -5,13 +5,15 @@ import { Chess } from '../public/vendor/chess.js';
 import { biggestThreat, classify, gameAccuracy, moveAccuracy, phases, reviewGame, terminalScore, winChance } from '../public/js/review.js';
 
 const openings = JSON.parse(readFileSync(new URL('../public/js/openings.json', import.meta.url)));
-const base = { isBook: false, isBest: false, onlyMove: false, loss: 0, before: 50, after: 50, second: 45, sacrifice: false, recapture: false, prevLoss: 0, beforePrev: 50 };
+const label = over => classify({ known: false, first: false, isBest: false, onlyMove: false, isMate: false, loss: 0, before: 50, after: 50, second: 45, sacrifice: false, easy: () => false, ...over });
 
 test('win chance is symmetric and bounded', () => {
   assert.equal(winChance({ cp: 0 }), 50);
   assert.ok(Math.abs(winChance({ cp: 150 }) + winChance({ cp: -150 }) - 100) < 1e-9);
   assert.equal(winChance({ over: 'w' }), 100);
-  assert.ok(winChance({ mate: -3 }) < 3);
+  assert.equal(winChance({ mate: -3 }), 0);
+  let last = 0;
+  for (let cp = -2000; cp <= 2000; cp += 10) { const now = winChance({ cp }); assert.ok(now >= last && now <= 100, cp); last = now; }
 });
 
 test('threats respect defenders', () => {
@@ -21,22 +23,65 @@ test('threats respect defenders', () => {
 });
 
 test('labels', () => {
-  assert.equal(classify({ ...base, isBook: true, loss: 30 }), 'book');
-  assert.equal(classify({ ...base, isBest: true, sacrifice: true, after: 70 }), 'brilliant');
-  assert.equal(classify({ ...base, isBest: true, before: 70, second: 40 }), 'great');
-  assert.equal(classify({ ...base, isBest: true, before: 70, second: 40, recapture: true }), 'best');
-  assert.equal(classify({ ...base, loss: 25 }), 'blunder');
-  assert.equal(classify({ ...base, loss: 25, prevLoss: 25, before: 75, after: 50 }), 'miss');
-  assert.equal(classify({ ...base, loss: 7 }), 'inaccuracy');
+  assert.equal(label({ onlyMove: true, isBest: true }), 'forced');
+  assert.equal(label({ isMate: true, loss: 0 }), 'best');
+  assert.deepEqual([0, 2, 2.1, 5, 5.1, 10, 10.1, 60].map(loss => label({ loss })), ['excellent', 'excellent', 'good', 'good', 'inaccuracy', 'inaccuracy', 'mistake', 'mistake']);
+  assert.equal(label({ isBest: true }), 'best');
+  assert.equal(label({ isBest: true, sacrifice: true, after: 70 }), 'brilliant');
+  assert.equal(label({ isBest: true, sacrifice: true, after: 30, before: 30 }), 'best', 'giving something up in a bad position');
+  assert.equal(label({ isBest: true, sacrifice: true, after: 95, second: 94 }), 'best', 'everything wins');
+});
+
+test('a great move is the only good one, hard to see, and not in a lost position', () => {
+  const only = { isBest: true, before: 70, second: 40 };
+  assert.equal(label(only), 'great');
+  assert.equal(label({ ...only, second: 61 }), 'best');
+  assert.equal(label({ ...only, easy: () => true }), 'best');
+  assert.equal(label({ ...only, before: 30, second: 5 }), 'best');
+});
+
+test('book moves have to be sound', () => {
+  assert.equal(label({ known: true, loss: 5 }), 'book');
+  assert.equal(label({ known: true, loss: 8 }), 'inaccuracy');
+  assert.equal(label({ known: true, first: true, loss: 8 }), 'book');
+  assert.equal(label({ known: true, first: true, loss: 30, costly: () => true }), 'blunder');
+});
+
+test('a big mistake is a blunder when it costs material, and a miss when it lets a chance go', () => {
+  assert.equal(label({ loss: 25 }), 'mistake');
+  assert.equal(label({ loss: 25, costly: () => true }), 'blunder');
+  assert.equal(label({ loss: 15, costly: () => true }), 'mistake');
+  assert.equal(label({ loss: 15, missed: () => true }), 'miss');
+  assert.equal(label({ loss: 25, prevLoss: 25, before: 75, after: 50 }), 'miss', 'the other side had just gone wrong');
+  assert.equal(label({ loss: 25, prevLoss: 25, before: 75, after: 50, costly: () => true }), 'blunder');
+  assert.equal(label({ loss: 1, careless: () => 'miss' }), 'miss', 'checkmate was there on the spot');
+  assert.equal(label({ loss: 8, careless: () => 'good' }), 'inaccuracy', 'a mild label never hides a real loss');
+});
+
+test('checkmates count even when the game is decided', () => {
+  // White has a queen and a rook against a bare king: any sensible move keeps the win.
+  const fen = '7k/8/8/8/8/8/1Q6/K6R w - - 0 1', m = new Chess(fen).move('Ka2'), line = (score, uci) => ({ lines: [{ ...score, pv: [uci] }] });
+  const rate = (before, after) => reviewGame([m], [line(before, 'b2b7'), line(after, 'h8g8')]).moves[0].cls;
+  assert.equal(rate({ mate: 1 }, { mate: 4 }), 'miss', 'it was there on the spot');
+  assert.equal(rate({ mate: 3 }, { cp: 1200 }), 'miss', 'a short one is worth finding');
+  assert.equal(rate({ mate: 3 }, { mate: 4 }), 'excellent', 'still on its way');
+  assert.equal(rate({ mate: 6 }, { cp: 1200 }), 'good');
+  assert.equal(rate({ mate: 6 }, { cp: 100 }), 'miss', 'the win is gone with it');
+  assert.equal(rate({ cp: -1200 }, { mate: -2 }), 'mistake', 'lost anyway, but this walks into it');
+  assert.equal(rate({ cp: -1200 }, { mate: -6 }), 'good');
+  assert.equal(rate({ mate: -7 }, { mate: -2 }), 'inaccuracy', 'far quicker than it had to be');
+  assert.equal(rate({ mate: -2 }, { mate: -1 }), 'excellent', 'nothing else was left');
 });
 
 test('accuracy', () => {
-  assert.ok(moveAccuracy(0) > 99.9);
-  assert.ok(moveAccuracy(30) < 30);
-  const perfect = gameAccuracy([50, 50, 50, 50, 50], [100, 100, 100, 100]);
-  assert.ok(perfect.w > 99.9 && perfect.b > 99.9);
-  const black = gameAccuracy([50, 50, 80], [100, 10], 'w');
-  assert.ok(black.b < 11 && black.w === 100);
+  const [level, down, lost] = [{ cp: 0 }, { cp: -60 }, { cp: -900 }];
+  assert.equal(moveAccuracy(level, level, 'w'), 100);
+  assert.equal(moveAccuracy(level, lost, 'b'), 100, 'the other side gained nothing by it');
+  assert.ok(moveAccuracy(level, down, 'w') < 80 && moveAccuracy(level, down, 'w') > 40);
+  assert.equal(moveAccuracy(level, lost, 'w'), -70);
+  assert.deepEqual(gameAccuracy([100, 80, 60, 40], ['w', 'b', 'w', 'b']), { w: 80, b: 60 });
+  assert.deepEqual(gameAccuracy([-70, 100, 20], ['w', 'b', 'w']), { w: 0, b: 100 }, 'never below 0');
+  assert.deepEqual(gameAccuracy([100, 80], ['w', 'b'], i => i === 0), { w: 100, b: null });
 });
 
 test('finished positions', () => {
@@ -57,8 +102,8 @@ test("fool's mate review", () => {
   ];
   const r = reviewGame(c.history({ verbose: true }), evals, {});
   assert.equal(r.moves[2].cls, 'blunder');
-  assert.match(r.moves[2].comment, /allows mate in 1/);
-  assert.equal(r.moves[3].comment, 'Qh4# is checkmate.');
+  assert.match(r.moves[2].comment(), /allows checkmate on the next move: Qh4#/);
+  assert.equal(r.moves[3].comment(), 'Qh4# is checkmate.');
   assert.ok(r.accuracy.b > 99 && r.accuracy.w < 70);
 });
 
@@ -81,8 +126,9 @@ test('a capture that gets recaptured is not called a lost piece', () => {
   evals[7] = { lines: [{ cp: 30, pv: ['b8d7'] }] };
   evals.push({ lines: [{ cp: 130, pv: ['d1f3'] }] });
   const last = reviewGame(moves, evals, {}).moves[7];
-  assert.equal(last.cls, 'inaccuracy');
-  assert.doesNotMatch(last.comment, /isn't safe/);
+  assert.equal(last.cls, 'mistake');
+  assert.match(last.comment(), /It only trades your bishop for a knight/);
+  assert.doesNotMatch(last.comment(), /isn't safe/);
 });
 
 test('brilliant needs a new sacrifice, not a piece that already hung', () => {
@@ -108,5 +154,25 @@ test('taking a piece the wrong way is not called missing it', () => {
   const [move] = [new Chess(fen).move('Bxd5')];
   const line = (cp, pv) => ({ depth: 9, lines: [{ cp, pv }] });
   const { comment } = reviewGame([move], [line(-900, ['d8d5', 'd1d5']), line(200, ['d1d5', 'd8d5'])]).moves[0];
-  assert.doesNotMatch(comment, /could have won a knight/);
+  assert.match(comment(), /only trades your bishop for a knight/);
+  assert.doesNotMatch(comment(), /chance to win a knight/);
+});
+
+test('a move looked at by itself is not taken for the first move of the game', () => {
+  const c = new Chess();
+  for (const m of ['e4', 'e5', 'Nf3']) c.move(m);
+  const m = c.move('f6'), ev = cp => ({ lines: [{ cp, pv: ['b8c6'] }] }), known = { [m.after.split(' ').slice(0, 4).join(' ')]: 'Damiano Defense' };
+  assert.equal(reviewGame([m], [ev(30), ev(55)], known).moves[0].cls, 'book');
+  assert.equal(reviewGame([m], [ev(30), ev(110)], known).moves[0].cls, 'inaccuracy');
+});
+
+test('the only legal move is not praised as a find', () => {
+  const m = new Chess('6rk/6pp/8/6N1/8/8/8/6K1 w - - 0 1').move('Nf7#');
+  assert.equal(reviewGame([m], [{ lines: [{ mate: 1, pv: ['g5f7'] }] }, { over: 'w', lines: [] }]).moves[0].cls, 'best');
+  const stuck = new Chess('7k/8/8/8/8/6q1/8/7K w - - 0 1');
+  assert.equal(stuck.moves().length, 0);
+  const only = new Chess('k7/8/8/8/8/8/1q6/7K w - - 0 1');
+  const forced = new Chess('k6r/8/8/8/8/8/1r6/7K w - - 0 1').move('Kg1');
+  assert.ok(only.moves().length >= 1);
+  assert.equal(reviewGame([forced], [{ lines: [{ cp: -900, pv: ['h1g1'] }] }, { lines: [{ cp: -900, pv: ['h8h5'] }] }]).moves[0].cls, 'forced');
 });

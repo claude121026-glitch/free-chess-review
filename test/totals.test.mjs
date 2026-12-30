@@ -46,6 +46,15 @@ test('reports at one level add up, and every opening name is accepted', async ()
   for (const name of [...names, 'Other openings']) assert.equal(await s.post({ site: 'lichess', level: 0, add: { games: 1, [`played:b:${name}`]: 1 } }), 204, name);
 });
 
+test('reports that judge moves in a new way start their own totals', async () => {
+  const s = site(), good = { site: 'chesscom', level: 1200, add: { games: 1 } };
+  assert.equal(await s.post(good), 204, 'a page from before this change');
+  assert.equal(await s.post({ ...good, v: 4, add: { games: 3 } }), 204);
+  assert.equal(await s.post({ ...good, v: 4, add: { games: 2 } }), 204);
+  assert.deepEqual((await s.list()).map(t => [t.site, t.n]).sort(), [['chesscom', 1], ['chesscom/4', 5]]);
+  for (const v of [null, 0, -1, 1.5, 100, '4', "4' --", {}]) assert.equal(await s.post({ ...good, v }), 400, JSON.stringify(v));
+});
+
 test('anything else is turned away', async () => {
   const s = site(), good = { site: 'chesscom', level: 1200, add: { games: 1 } };
   const bad = [null, {}, { ...good, site: 'x' }, { ...good, level: 1259 }, { ...good, level: '1200' }, { ...good, level: 1e9 }, { ...good, add: {} }, { ...good, add: { won: 1 } },

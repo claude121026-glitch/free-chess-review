@@ -1,12 +1,9 @@
 // How a loss of material came about: from the move itself, from a threat that was already there, or from a piece left
 // unprotected earlier. Read off the moves and the engine's lines; anything they don't show is left unsaid. No screen code.
 import { Chess } from '../vendor/chess.js';
-import { materialSwing, pvToSan, threats, toUci, topScore, whatWentWrong, winChance } from './review.js';
-
-const VALUE = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 100 };
-const PIECE = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' };
-const other = c => c === 'w' ? 'b' : 'w';
-const parts = u => ({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] });
+import { voice } from './explain.js';
+import { PIECE, VALUE, gainOf, other, owedAt, passed, played, quickMoves, threats } from './material.js';
+import { pvToSan, toUci, topScore, whatWentWrong, winChance } from './review.js';
 
 /** Ways a loss starts, as the report lists them. */
 export const STARTS = {
@@ -16,17 +13,7 @@ export const STARTS = {
   loose: { label: 'Leaving a piece unprotected earlier', tip: 'Every few moves, find your pieces that nothing protects. Tactics aim at them.' },
 };
 
-/** The position before a move with the turn passed to the opponent; null when passing isn't possible. */
-export function passed(fen) {
-  if (new Chess(fen).inCheck()) return null;
-  const f = fen.split(' ');
-  f[1] = other(f[1]);
-  f[3] = '-';
-  try { return new Chess(f.join(' ')).fen(); } catch { return null; }
-}
-
-const loses = (move, before, after) => whatWentWrong(move, before, after).kind === 'hung'
-  || !!after.lines[0] && materialSwing(move.before, [toUci(move), ...after.lines[0].pv], move.color) <= -2;
+const loses = (moves, i, evals) => ['hung', 'tactic'].includes(whatWentWrong(moves[i], evals[i], evals[i + 1], owedAt(moves, i)).kind);
 
 /** Moves that lose material, whose start depends on what the opponent was threatening before them: [{i, fen}]. */
 export function openQuestions(moves, evals) {
@@ -34,28 +21,24 @@ export function openQuestions(moves, evals) {
     const [b, a] = [evals[i], evals[i + 1]];
     if (b.over || b.idle || toUci(m) === b.lines[0].pv[0]) return [];
     const loss = (winChance(topScore(b)) - winChance(topScore(a))) * (m.color === 'w' ? 1 : -1);
-    const fen = loss > 5 && loses(m, b, a) && passed(m.before);
+    const fen = loss > 5 && loses(moves, i, evals) && passed(m.before);
     return fen ? [{ i, fen }] : [];
   });
 }
 
-/** The pieces of `color` that `line` wins from `fen`, in order: [{type, square, by, stayed, net}], `square` being where each stands in `fen`. */
-function victims(fen, line, color, taken = null) {
-  const c = new Chess(fen), from = new Map(), done = [], out = [];
-  for (const u of line) { try { done.push(c.move(parts(u))); } catch { break; } }
-  done.forEach((m, k) => {
-    if (m.color === color) {
-      from.set(m.to, from.get(m.from) ?? m.from);
-      from.delete(m.from);
-    } else if (m.captured) {
-      const back = done[k + 1], gave = k ? done[k - 1] : taken;
-      const net = VALUE[m.captured] - (back?.captured && back.to === m.to ? VALUE[m.piece] : 0) - (gave?.captured && gave.to === m.to ? VALUE[gave.captured] : 0);
-      const square = from.get(m.to) ?? m.to;
-      if (net >= 2) out.push({ net, type: m.captured, square, by: m.piece, stayed: square === m.to });
-      from.delete(m.to);
-    }
-  });
-  return out;
+/** The piece of `color` that `line` wins from `fen`: {type, square, by, stayed}, `square` being where it stands in `fen`. */
+function victim(fen, line, color) {
+  const g = gainOf(fen, line, other(color)), key = g?.net >= 2 && g.steps[g.key];
+  return key ? { type: key.took.type, square: key.took.square, by: key.by.type, stayed: key.took.square === key.took.on, taker: key.m.from } : null;
+}
+
+/** Where the piece that stood on `square` is after `m`, a move by its own side. */
+function wentTo(m, square) {
+  if (m.from === square) return m.to;
+  const rank = m.from[1];
+  if (m.flags.includes('k') && square === 'h' + rank) return 'f' + rank;
+  if (m.flags.includes('q') && square === 'a' + rank) return 'd' + rank;
+  return square;
 }
 
 /** Where the piece now on `square` stood before `m`, a move by its own side. */
@@ -73,21 +56,21 @@ function cameFrom(m, square) {
  * {start, piece, square, san, calm, was?, threat?, guard?, at?, no?, by?, moved?, turns?}
  */
 export function setup(moves, i, reply, idle = null) {
-  const move = moves[i], me = move.color, v = victims(move.after, reply, me, move).reduce((a, b) => a?.net >= b.net ? a : b, null);
-  if (!v || v.type === 'p' || v.type === 'k') return null;
-  const was = cameFrom(move, v.square), fen = idle && passed(move.before);
+  const move = moves[i], me = move.color, v = victim(move.before, [toUci(move), ...reply], me);
+  if (!v || v.type === 'p') return null;
+  const was = v.square, square = wentTo(move, was), fen = idle && passed(move.before);
   const easy = fen ? threats(fen).filter(t => t.gain >= 2) : [];
   // `calm`: the engine found nothing to win before this move either.
-  const facts = { piece: PIECE[v.type], square: v.square, san: move.san, calm: !!fen && !easy.length && materialSwing(fen, idle, me) > -1 };
-  // A threat is a capture that simply wins the piece, or one within the first two moves of the engine's line. Further on, lines differ from one search to the next.
-  const taker = easy.some(t => t.square === was) && [...new Chess(fen).moves({ verbose: true })].filter(m => m.to === was).sort((a, b) => VALUE[a.piece] - VALUE[b.piece])[0];
-  if (taker) return { ...facts, start: 'threat', was, threat: taker.san };
-  if (fen && victims(fen, idle.slice(0, 4), me).some(x => x.square === was)) return { ...facts, start: 'threat', was, threat: pvToSan(fen, idle, 1)[0] };
-  if (was !== v.square) return { ...facts, start: 'walked' };
+  const facts = { piece: PIECE[v.type], square, san: move.san, calm: !!fen && !easy.length && !gainOf(fen, idle, other(me)) };
+  // A threat is a capture that simply wins the piece, or one within the first moves of the engine's line. Further on, lines differ from one search to the next.
+  const taker = easy.some(t => t.square === was) && quickMoves(new Chess(fen)).filter(m => m.to === was).sort((a, b) => VALUE[a.piece] - VALUE[b.piece])[0];
+  if (taker) return { ...facts, start: 'threat', was, threat: played(fen, taker.uci).san };
+  if (fen && victim(fen, idle.slice(0, 5), me)?.square === was) return { ...facts, start: 'threat', was, threat: pvToSan(fen, idle, 1)[0] };
+  if (was !== square) return { ...facts, start: 'walked' };
 
   const loose = (at, sq) => !new Chess(at).attackers(sq, me).length;
   // Protection only helps where the piece stands, and against a taker worth about as much.
-  if (!v.stayed || VALUE[v.by] < VALUE[v.type] - 1 || !loose(move.after, v.square)) return { ...facts, start: 'opened' };
+  if (!v.stayed || VALUE[v.by] < VALUE[v.type] - 1 || !loose(move.after, square)) return { ...facts, start: 'opened' };
   if (!loose(move.before, was)) return { ...facts, start: 'opened', guard: true };
   let sq = was, at = -1, moved = false;
   for (let j = i - 1; j >= 0; j--) {
@@ -99,11 +82,11 @@ export function setup(moves, i, reply, idle = null) {
   return { ...facts, start: 'loose', at, no: +m.before.split(' ')[5], by: m.san, own: m.color === me, moved, turns: moves.slice(at + 1, i + 1).filter(x => x.color === me).length };
 }
 
-/** The start in words. `mine` false speaks about the opponent, by colour. */
-export function tellSetup(s, color, mine = true) {
-  const side = color === 'w' ? 'White' : 'Black', foe = color === 'w' ? 'Black' : 'White';
-  const your = mine ? 'your' : `${side}'s`, Your = mine ? 'Your' : your, Their = mine ? 'Their' : `${foe}'s`, it = `${your} ${s.piece} on ${s.square}`;
+/** The start in words, for a loss by `color`. `reader` is the side spoken to as "you", if any. */
+export function tellSetup(s, color, reader = color) {
+  const cap = t => t[0].toUpperCase() + t.slice(1), your = voice(color, reader).whose, Your = cap(your), Their = cap(voice(other(color), reader).whose), it = `${your} ${s.piece} on ${s.square}`;
   const calm = s.calm ? 'Nothing was threatened before this move. ' : '';
+  if (s.start === 'threat' && s.was !== s.square) return `${Your} ${s.piece} on ${s.was} was already under attack before this move, and ${s.square} is no safer.`;
   if (s.start === 'threat') return `The threat was there before this move: play starting with ${s.threat} would have won ${your} ${s.piece} on ${s.was}. ${s.san} didn't solve that.`;
   if (s.start === 'walked') return `${calm}${Your} ${s.piece} went to ${s.square}, right into it.`;
   if (s.guard) return `${calm}Until now ${it} was protected. ${s.san} took that away.`;

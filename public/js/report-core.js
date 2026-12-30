@@ -1,9 +1,10 @@
 // The report without any screen code: what one game says about a player, and what many games add up to.
 import { weakMoves } from './explain.js';
+import { owedAt } from './material.js';
 import { STARTS } from './setup.js';
-import { ERRORS, epd, materialSwing, phases, pvToSan, topScore, toUci, whatWentWrong, winChance } from './review.js';
+import { ERRORS, epd, phases, pvToSan, topScore, toUci, whatWentWrong, winChance } from './review.js';
 
-export const VERSION = 3;      // of a studied game; older ones are studied again
+export const VERSION = 4;      // of a studied game; older ones are studied again
 export const BIG = 10;         // win chance a move has to lose to count as a big mistake
 const EARLY = 24;              // half-moves that count as the opening for repeated mistakes
 const EARLY_LOSS = 5;
@@ -18,16 +19,11 @@ export const CAUSES = {
   endgame: { label: 'Slipping in the endgame', tip: 'With few pieces left, bring your king forward and count pawn races.', theme: 'endgame' },
   other: { label: 'Weak plans in the middlegame', tip: 'Nothing was lost at once, but the position got worse. Before a quiet move, find your least useful piece and improve it.', theme: 'quietMove' },
 };
-const KINDS = { mate: 'mate', hung: 'hung', missed: 'missed', missedMate: 'missed' };
+const KINDS = { mate: 'mate', hung: 'hung', tactic: 'tactic', missed: 'missed', missedMate: 'missed' };
 
 /** What a big mistake comes down to. Losing or missing material within a few moves counts before the part of the game it happened in. */
-function causeOf(move, i, phase, before, after) {
-  const { kind } = whatWentWrong(move, before, after);
-  if (KINDS[kind]) return KINDS[kind];
-  if (after.lines.length && materialSwing(move.before, [toUci(move), ...after.lines[0].pv], move.color) <= -2) return 'tactic';
-  if (materialSwing(move.before, before.lines[0].pv, move.color) >= 2) return 'missed';
-  return i < 20 ? 'opening' : phase === 'endgame' ? 'endgame' : 'other';
-}
+const causeOf = (moves, i, phase, evals) => KINDS[whatWentWrong(moves[i], evals[i], evals[i + 1], owedAt(moves, i)).kind]
+  ?? (i < 20 ? 'opening' : phase === 'endgame' ? 'endgame' : 'other');
 
 const seconds = clock => clock?.split(':').reduce((t, x) => t * 60 + +x, 0);
 const for_ = (win, color) => color === 'w' ? win : 100 - win;
@@ -54,7 +50,7 @@ export function studyGame(game, review, evals) {
   moves.forEach((m, i) => {
     const r = review.moves[i], big = r.loss >= BIG && ERRORS.concat('inaccuracy').includes(r.cls);
     if (big) {
-      const cause = causeOf(m, i, at[i], evals[i], evals[i + 1]);
+      const cause = causeOf(moves, i, at[i], evals);
       sides[m.color].slips.push({ i, cause, loss: Math.round(r.loss), san: m.san, best: r.bestSan });
     }
     if (m.color !== mine) return;

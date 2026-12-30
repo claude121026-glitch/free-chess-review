@@ -44,7 +44,7 @@ export class Engine {
       const [, kind, val] = text.match(/ score (cp|mate) (-?\d+)/) ?? [];
       if (!kind) return;
       depth = +text.match(/ depth (\d+)/)[1];
-      lines[n - 1] = { [kind]: sign * +val, pv: text.split(' pv ')[1].split(' ').slice(0, 12), depth };
+      lines[n - 1] = { [kind]: sign * +val, pv: text.split(' pv ')[1].split(' ').slice(0, 16), depth };
       onUpdate?.({ depth, lines: lines.filter(Boolean) });
     };
     this.send(`setoption name MultiPV value ${multipv}`);

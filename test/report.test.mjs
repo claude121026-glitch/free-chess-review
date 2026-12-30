@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { parsePgn } from '../public/js/import.js';
 import { scanGame } from '../public/js/analysis.js';
-import { materialSwing, reviewGame, toUci } from '../public/js/review.js';
+import { reviewGame, toUci } from '../public/js/review.js';
 import { doubtful, planFor, studyGame, summarise } from '../public/js/report-core.js';
 
 const PGN = `[White "me"]
@@ -60,14 +60,6 @@ test('scanning checks doubtful moves deeper, both ends, once', async () => {
   assert.deepEqual(asked, [5, 4]);
   assert.equal(evals[4].lines.length, 2, 'the big mistake gets a second choice');
   assert.deepEqual(doubtful(game.moves, evals, new Set([4, 5])), []);
-});
-
-test('material is counted along an engine line, ignoring half-finished exchanges', () => {
-  const fen = 'r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 0 1';
-  assert.equal(materialSwing(fen, ['f3e5', 'c6e5'], 'w'), 0, 'pawn taken, knight lost: the counts disagree');
-  assert.equal(materialSwing(fen, ['f3e5', 'c6e5', 'e1g1'], 'w'), -2);
-  assert.equal(materialSwing(fen, ['f3e5', 'c6e5', 'e1g1'], 'b'), 2);
-  assert.equal(materialSwing(fen, [], 'w'), 0);
 });
 
 test('ways of losing material are counted for both sides and always have their examples', () => {

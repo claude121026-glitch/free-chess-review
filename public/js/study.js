@@ -4,11 +4,11 @@ import { Board } from './board.js';
 import { count } from './count.js';
 import { $, button, el, store } from './dom.js';
 import { LiveEngine } from './engine.js';
-import { SKILLS, VAGUE, describe, explain, played } from './explain.js';
+import { SKILLS, VAGUE, explain, judge, played } from './explain.js';
 import { LINES, OPENINGS } from './lines.js';
 import { ENDINGS, byEnding, byPhase, bySkill, topOpenings } from './report-core.js';
-import { tellSetup } from './setup.js';
-import { CLASSES, epd, terminalScore, topScore, toUci, winChance } from './review.js';
+import { other } from './material.js';
+import { CLASSES, epd, terminalScore, toUci } from './review.js';
 
 export const NAMES = { opening: 'Opening', middlegame: 'Middlegame', endgame: 'Endgame' };
 const line = (text, className = '') => el('p', { textContent: text, className });
@@ -32,18 +32,18 @@ function picture(fen, flipped, bad, good) {
 }
 
 const because = (title, text, kind) => el('div', { className: `because ${kind}` }, el('b', { textContent: title }), el('span', { textContent: text }));
-/** Why the move was wrong and why the other one works. */
-export const lesson = (e, mine = true) => {
-  const { wrong, right } = explain(e, mine);
-  return [because(`Why ${e.san} is wrong`, wrong, 'no'), because(`Why ${e.best} is better`, right, 'yes'), e.o ? because('How it started', tellSetup(e.o, e.c, mine), 'how') : ''];
+/** Why the move was wrong and why the other one works. `reader` is the side spoken to as "you", if any. */
+export const lesson = (e, reader = e.c) => {
+  const { wrong, right, how } = explain(e, reader);
+  return [because(`Why ${e.san} is wrong`, wrong, 'no'), because(`Why ${e.best} is better`, right, 'yes'), how ? because('How it started', how, 'how') : ''];
 };
 
 /** `mini` adds a board, for places without one. */
-export function card(e, { mini = false, mine = true, note = '', actions = [] } = {}) {
+export function card(e, { mini = false, reader = e.c, note = '', actions = [] } = {}) {
   return el('article', { className: mini ? 'lesson with-board' : 'lesson' },
-    mini ? picture(e.fen, (e.c === 'b') === mine, e.uci, e.pv[0]) : '',
+    mini ? picture(e.fen, reader === 'b', e.uci, e.pv[0]) : '',
     el('div', {}, el('h4', {}, badge(e.cls), el('span', { textContent: moveName(e) }), note && el('small', { textContent: note })),
-      ...lesson(e, mine), actions.length ? row(...actions) : ''));
+      ...lesson(e, reader), actions.length ? row(...actions) : ''));
 }
 
 /* ---------- Parts of the report ---------- */
@@ -136,7 +136,7 @@ function openingDetail(o, s) {
       el('div', {}, el('h4', {}, el('span', { textContent: `${x.bad.san} instead of ${x.good.san}` })), because(`Why ${x.bad.san} is wrong`, x.text, 'no'),
         row(button('Learn the line', () => learn(x.line), 'link')))))) : '',
     o.gifts.length ? el('section', {}, el('h3', { textContent: 'What your opponents get wrong' }), line('Know these, and you can punish them next time.', 'hint'),
-      ...o.gifts.map(e => card(e, { mini: true, mine: false, actions: [button('See the game', () => s.open(e), 'link')] }))) : '');
+      ...o.gifts.map(e => card(e, { mini: true, reader: other(e.c), actions: [button('See the game', () => s.open(e), 'link')] }))) : '');
 }
 function written(moves) {
   return moves.split(' ').map((m, i) => i % 2 ? m : `${i / 2 + 1}.${m}`).join(' ');
@@ -192,15 +192,15 @@ export function gamePhase(id, { game, review, weak, plies, show, train, study })
     figure(`${mine ? 'your' : "White's"} winning chance`, `${Math.round(start)} → ${Math.round(end)}%`)),
     line(`Moves ${no(from)} to ${no(to)}.${id === 'opening' && review.opening ? ` ${review.opening.replace(/^[A-E]\d\d /, '')}.` : ''}`, 'hint'));
   if (id === 'opening') {
-    const out = review.moves.findIndex(m => m.cls !== 'book');
+    const out = review.moves.findIndex(m => !m.known);
     if (out > 0) box.append(line(`Both sides followed known opening moves until move ${no(out - 1)}. ${game.moves[out].san} was the first new move, by ${mine ? game.moves[out].color === mine ? 'you' : 'your opponent' : colour(game.moves[out].color)}.`));
   }
   const here = weak.filter(e => e.p === id), own = mine ? here.filter(e => e.c === mine) : here, theirs = mine ? here.filter(e => e.c !== mine) : [];
   const actions = e => [button('Show on the board', () => show(e.i + 1)), button('Try it yourself', () => train([e.i], e.c))];
   box.append(el('h3', { textContent: own.length ? `${plural(own.length, mine ? 'mistake of yours' : 'mistake', mine ? 'mistakes of yours' : 'mistakes')}` : mine ? 'No mistakes by you here' : 'No mistakes here' }));
   if (own.length > 1 && mine) box.append(row(button(`Practise all ${own.length}`, () => train(own.map(e => e.i), mine), 'primary')));
-  box.append(...own.map(e => card(e, { mine: mine ? true : false, note: SKILLS[e.k].label, actions: actions(e) })));
-  if (theirs.length) box.append(el('details', {}, el('summary', { textContent: `${plural(theirs.length, 'mistake')} by your opponent` }), ...theirs.map(e => card(e, { mine: false, actions: [button('Show on the board', () => show(e.i + 1))] }))));
+  box.append(...own.map(e => card(e, { reader: mine ?? null, note: SKILLS[e.k].label, actions: actions(e) })));
+  if (theirs.length) box.append(el('details', {}, el('summary', { textContent: `${plural(theirs.length, 'mistake')} by your opponent` }), ...theirs.map(e => card(e, { reader: mine, actions: [button('Show on the board', () => show(e.i + 1))] }))));
   if (study && game.id) box.append(row(button(id === 'opening' ? 'Study your openings' : `All your ${id}s`, () => study(id === 'opening' ? 'openings' : id), 'link')));
   return box;
 }
@@ -238,10 +238,9 @@ async function onMove(m) {
   else try { await live.analyze(move.after, r => { ev = r; }, { maxDepth: 14, multipv: 1 }); } catch { /* judged below */ }
   if (D !== d || d.k !== k || d.state !== 'checking') return;
   if (!ev) { d.text = `${move.san} isn't the move we are looking for.`; return refuse(move); }
-  const mine = x => e.c === 'w' ? x : 100 - x, win = mine(winChance(topScore(ev))), loss = mine(winChance(e.s.mate != null ? { mate: e.s.mate } : { cp: e.s.cp })) - win;
-  if (loss <= 4) { d.other = move.san; return solve(d.tries === 1); }
-  const why = explain(describe(move, e.i, e.p, { cls: 'mistake', loss, bestSan: e.best, bestUci: e.pv[0] }, { lines: [{ ...e.s, pv: e.pv }] }, ev, [win + loss, win]));
-  d.text = `${move.san} isn't it. ${why.wrong}`;
+  const weak = judge(move, { lines: [{ ...e.s, pv: e.pv }] }, ev, e.owed);
+  if (!weak) { d.other = move.san; return solve(d.tries === 1); }
+  d.text = `${move.san} isn't it. ${explain(weak).wrong}`;
   refuse(move);
 }
 function refuse(move) {

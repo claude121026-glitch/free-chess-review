@@ -11,8 +11,8 @@ import { collectMistakes, drawPuzzleHome, initPuzzles, leavePuzzles, openPuzzles
 import { initOpenings, learnLine, leaveOpenings, openOpenings, playOut } from './openings.js';
 import { drawPremium, initPlan, openPremium } from './plan.js';
 import { initReport, leaveReport, makeWay, openReport } from './report.js';
-import { explain, weakMoves } from './explain.js';
-import { tellSetup } from './setup.js';
+import { explain, judge, weakMoves } from './explain.js';
+import { owedAt, play } from './material.js';
 import { gamePhase, initStudy, leaveDrill, lesson } from './study.js';
 import { CLASSES, ERRORS, emptyEvals, epd, formatScore, phases, pvToSan, reviewGame, terminalScore, topScore, toUci, winChance } from './review.js';
 
@@ -46,6 +46,7 @@ function restPool() {
 
 // The open game. `variation` is a side line starting at `ply`; `vply` is how far into it the board is.
 let S = null; // {game, evals, review, info, ply, variation, vply, flipped, retry, busy, abort}
+const SAVED = 2; // version of the saved reviews and scores; older ones are not used
 const board = new Board($('board'), onBoardMove);
 
 /* ---------- Screens ---------- */
@@ -143,7 +144,7 @@ async function runReview(depth) {
   const abort = s.abort = new AbortController();
   const fens = [game.startFen, ...game.moves.map(m => m.after)];
   const key = game.startFen + game.moves.map(toUci).join('');
-  const saved = store.get('reviews', []).find(r => r.key === key && r.depth >= depth);
+  const kept = store.get('reviews', []).filter(r => r.v === SAVED), saved = kept.find(r => r.key === key && r.depth >= depth);
 
   if (saved) s.evals = saved.evals;
   else {
@@ -186,8 +187,7 @@ async function runReview(depth) {
     if (S !== s || abort.signal.aborted) return;
     restPool();
     s.evals = evals;
-    const others = store.get('reviews', []).filter(r => r.key !== key);
-    store.set('reviews', [{ key, depth, evals: s.evals }, ...others].slice(0, 20));
+    store.set('reviews', [{ v: SAVED, key, depth, evals: s.evals }, ...kept.filter(r => r.key !== key)].slice(0, 20));
     count('review');
   }
   await openings;
@@ -197,8 +197,8 @@ async function runReview(depth) {
   fens.forEach((f, i) => remember(f, s.evals[i]));
   if (game.id) {
     const { w, b } = s.review.accuracy;
-    const others = Object.entries(store.get('accuracy', {})).filter(([id]) => id !== game.id);
-    store.set('accuracy', Object.fromEntries([...others, [game.id, [w, b]]].slice(-500)));
+    const others = Object.entries(store.get('accuracy2', {})).filter(([id]) => id !== game.id);
+    store.set('accuracy2', Object.fromEntries([...others, [game.id, [w, b]]].slice(-500)));
   }
   collectMistakes(game, s.review, s.evals);
   buildMoves();
@@ -258,14 +258,6 @@ function onBoardMove(m) {
   render();
 }
 
-function playLine(fen, pv) {
-  const c = new Chess(fen), out = [];
-  for (const u of pv) {
-    try { out.push(c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] })); } catch { break; }
-  }
-  return out;
-}
-
 /* ---------- Practising mistakes ---------- */
 
 const errorsOf = color => S.review.moves.map((_, i) => i)
@@ -287,6 +279,8 @@ function showRetry() {
 async function tryRetry(move) {
   const s = S, r = S.retry, k = r.k, i = r.list[k], info = s.review.moves[i];
   if (r.state === 'checking') return;
+  const refuse = text => { r.state = 'wrong'; r.msg = text; setVariation([]); render(); };
+  if (toUci(move) === toUci(s.game.moves[i])) return refuse(`${move.san} is the move from the game. Look for another one.`);
   setVariation([move]);
   if (toUci(move) === info.bestUci) {
     r.state = 'solved';
@@ -295,25 +289,22 @@ async function tryRetry(move) {
   }
   r.state = 'checking';
   render();
-  let score = terminalScore(move.after);
-  if (!score) await live.analyze(move.after, x => { score = x.lines[0]; }, { maxDepth: 14, multipv: 1 });
+  const over = terminalScore(move.after);
+  let ev = over && { ...over, lines: [] };
+  if (!ev) try { await live.analyze(move.after, x => { ev = x; }, { maxDepth: 14, multipv: 1 }); } catch { /* judged below */ }
   if (S !== s || s.retry !== r || r.k !== k || r.state !== 'checking') return;
-  const mine = w => r.color === 'w' ? w : 100 - w;
-  if (score && mine(s.review.wins[i]) - mine(winChance(score)) <= 4) {
-    r.state = 'solved';
-    r.msg = `${move.san} works too. The engine's first choice is ${info.bestSan}.`;
-  } else {
-    r.state = 'wrong';
-    r.msg = `${move.san} isn't it (${formatScore(score)}). Try another move.`;
-    setVariation([]);
-  }
+  if (!ev) return refuse(`${move.san} isn't the move we are looking for. Try another one.`);
+  const weak = judge(move, s.evals[i], ev, owedAt(s.game.moves, i));
+  if (weak) return refuse(`${move.san} isn't it. ${explain(weak, r.color).wrong} Try another move.`);
+  r.state = 'solved';
+  r.msg = `${move.san} works too. The engine's first choice is ${info.bestSan}.`;
   render();
 }
 
 function drawRetry(box) {
   const r = S.retry, i = r.list[r.k], played = S.game.moves[i], info = S.review.moves[i];
   const last = r.k === r.list.length - 1, solved = r.state === 'solved';
-  const text = r.state === 'ask' ? `${played.san} was a ${info.cls}. Find a better move for ${r.color === 'w' ? 'White' : 'Black'}.`
+  const text = r.state === 'ask' ? `${played.san} ${CLASSES[info.cls].text}. Find a better move for ${r.color === 'w' ? 'White' : 'Black'}.`
     : r.state === 'checking' ? 'Checking your move…' : r.msg;
   box.append(
     el('p', {}, el('b', { textContent: `Mistake ${r.k + 1} of ${r.list.length}` })),
@@ -322,7 +313,7 @@ function drawRetry(box) {
     solved ? labelled('Line', bestLine(i)) : '',
     el('div', { className: 'row' },
       !solved && button('Show answer', () => {
-        setVariation(playLine(played.before, [info.bestUci]));
+        setVariation(play(played.before, [info.bestUci]));
         r.state = 'solved';
         r.msg = `The best move was ${info.bestSan}.`;
         render();
@@ -369,7 +360,8 @@ function verdictOnTry() {
   if (!S.vply || S.retry) return null;
   const move = shownMove(), before = evalOf(move.before), after = evalOf(move.after);
   if (!(before?.depth >= 10) || !(after?.over || after?.depth >= 10)) return null;
-  return reviewGame([move], [before, after], book).moves[0];
+  const moves = [...S.game.moves.slice(0, S.ply), ...path()];
+  return reviewGame([move], [before, after], book, owedAt(moves, moves.length - 1)).moves[0];
 }
 
 /* ---------- Drawing ---------- */
@@ -441,7 +433,7 @@ function gameLine(ply, fen) {
   const line = S.evals[ply].lines[0];
   return lineView(fen, line, k => {
     S.ply = ply;
-    setVariation(playLine(fen, line.pv), k + 1);
+    setVariation(play(fen, line.pv), k + 1);
     render();
   });
 }
@@ -468,7 +460,7 @@ function showEval(ev, fen) {
   const lines = on && ev ? ev.lines.slice(0, lineCount()) : [], base = path();
   $('lines').style.setProperty('--rows', on ? lineCount() : 0);
   $('lines').replaceChildren(...lines.map(l => lineView(fen, l, k => {
-    setVariation([...base, ...playLine(fen, l.pv)], base.length + k + 1);
+    setVariation([...base, ...play(fen, l.pv)], base.length + k + 1);
     render();
   })));
 }
@@ -503,12 +495,11 @@ function drawCoach() {
     box.append(el('p', {}, el('b', { textContent: 'Side line' })), moves, el('p', { id: 'verdict', className: 'verdict' }),
       el('div', { className: 'row' }, button(S.game.moves.length ? 'Back to the game' : 'Back to the start', () => go(S.ply))));
   } else if (info) {
-    const i = S.ply - 1;
-    const e = S.weak?.find(x => x.i === i);
-    box.append(el('p', { className: 'verdict' }, badge(info.cls), el('span', { textContent: e ? `${e.san} ${CLASSES[info.cls].text}. ${explain(e, isMine(e.c)).wrong}` : info.comment })));
-    if (e) box.append(el('p', { className: 'better' }, el('b', { textContent: `Better was ${e.best}. ` }), explain(e, isMine(e.c)).right));
-    if (e?.o) box.append(el('p', { className: 'better' }, el('b', { textContent: 'How it started: ' }), tellSetup(e.o, e.c, isMine(e.c))));
-    const watch = (label, ply, fen) => button(label, () => { S.ply = ply; setVariation(playLine(fen, S.evals[ply].lines[0].pv), 1); render(); });
+    const i = S.ply - 1, e = S.weak?.find(x => x.i === i), why = e && explain(e, reader());
+    box.append(el('p', { className: 'verdict' }, badge(info.cls), el('span', { textContent: e ? `${e.san} ${CLASSES[info.cls].text}. ${why.wrong}` : info.comment(reader()) })));
+    if (e) box.append(el('p', { className: 'better' }, el('b', { textContent: `Better was ${e.best}. ` }), why.right));
+    if (why?.how) box.append(el('p', { className: 'better' }, el('b', { textContent: 'How it started: ' }), why.how));
+    const watch = (label, ply, fen) => button(label, () => { S.ply = ply; setVariation(play(fen, S.evals[ply].lines[0].pv), 1); render(); });
     if (e) box.append(el('div', { className: 'row' }, watch(`Show ${e.best}`, i, S.game.moves[i].before), S.evals[i + 1].lines.length ? watch('Show the reply', i + 1, S.game.moves[i].after) : '',
       e.o?.start === 'loose' ? button(`Go to move ${e.o.no}`, () => go(e.o.at + 1)) : '',
       button('Next mistake', () => { const next = S.weak.find(x => x.i > i && (!S.game.mine || x.c === S.game.mine)) ?? S.weak.find(x => !S.game.mine || x.c === S.game.mine); go(next.i + 1); })));
@@ -524,7 +515,7 @@ function drawCoach() {
 function drawVerdict() {
   const box = $('verdict');
   if (!box) return;
-  const v = verdictOnTry(), text = v ? v.comment : S.vply && $('live').checked ? 'Checking this move…' : '';
+  const v = verdictOnTry(), text = v ? v.comment(reader()) : S.vply && $('live').checked ? 'Checking this move…' : '';
   if (box.dataset.text === text) return;
   box.dataset.text = text;
   $('coach').dataset.cls = v?.cls ?? '';
@@ -532,8 +523,9 @@ function drawVerdict() {
   setBadge(v);
 }
 
-const isMine = c => c === S.game.mine;
-const lessonFor = i => { const e = S.weak?.find(x => x.i === i); return e ? lesson(e, true) : []; };
+/** The side spoken to as "you": the player's own, or none in a game between others. */
+const reader = () => S.game.mine ?? null;
+const lessonFor = i => { const e = S.weak?.find(x => x.i === i); return e ? lesson(e) : []; };
 
 /* ---------- The parts of the review ---------- */
 
@@ -626,7 +618,7 @@ function drawSummary() {
   };
   const head = first => el('thead', {}, el('tr', {}, ...[first, 'White', 'Black'].map(t => el('th', { scope: 'col', textContent: t }))));
   $('counts').replaceChildren(head('Move type'),
-    el('tbody', {}, ...Object.keys(CLASSES).map(cls => el('tr', {},
+    el('tbody', {}, ...Object.keys(CLASSES).filter(cls => cls !== 'forced').map(cls => el('tr', {},
       el('th', { scope: 'row' }, el('span', {}, badge(cls), CLASSES[cls].label)), cell(cls, 'w'), cell(cls, 'b')))));
   $('phases').replaceChildren(head('Accuracy'),
     el('tbody', {}, ...Object.entries(review.phases).map(([name, p]) => el('tr', {},

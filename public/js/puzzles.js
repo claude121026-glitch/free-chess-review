@@ -5,7 +5,7 @@ import { count } from './count.js';
 import { $, button, el, store } from './dom.js';
 import { bump, doneToday, limits, upsell } from './plan.js';
 import { Attempt, BANDS, THEMES, bandOf, choose, dayNumber, dayStreak, fromRow, newRating, rushRating } from './puzzle-core.js';
-import { ERRORS, toUci, winChance } from './review.js';
+import { CLASSES, ERRORS, toUci, winChance } from './review.js';
 
 const MODES = { rated: 'Rated', rush: 'Sprint', daily: 'Daily', themes: 'Themes', mine: 'My mistakes', choice: 'Which move?' };
 const RUSH = { 3: '3 minutes', 5: '5 minutes', 0: 'Survival' };
@@ -37,6 +37,8 @@ function markSeen(id) {
 const mistakes = () => store.get('mistakes', []);
 export const savedMistakes = mistakes;
 const unsolved = () => mistakes().filter(m => !m.solved);
+/** What went wrong in the player's own game. Mistakes saved by older versions have no explanation. */
+const inGame = q => `In your game: ${q.told ?? `${q.played} ${CLASSES[q.cls].text}.`}`;
 
 /** Saves the player's own errors that had one clearly better move, so each has a fair answer. `older`: a game from before the ones already saved. */
 export function collectMistakes(game, review, evals, older = false) {
@@ -47,7 +49,7 @@ export function collectMistakes(game, review, evals, older = false) {
   };
   const found = game.moves.flatMap((m, i) => m.color === game.mine && ERRORS.includes(review.moves[i].cls) && i > 0 && fair(i) ? [{
     id: `${game.id}#${i}`, fen: game.moves[i - 1].before, moves: [toUci(game.moves[i - 1]), review.moves[i].bestUci],
-    played: m.san, best: review.moves[i].bestSan, cls: review.moves[i].cls, why: review.moves[i].comment, against: (game.mine === 'w' ? game.black : game.white).name,
+    played: m.san, best: review.moves[i].bestSan, cls: review.moves[i].cls, told: review.moves[i].comment().replace(/ The best move was \S+$/, ''), against: (game.mine === 'w' ? game.black : game.white).name,
   }] : []);
   const old = new Map(mistakes().map(m => [m.id, m]));
   const fresh = found.map(m => ({ ...m, solved: old.get(m.id)?.solved ?? false }));
@@ -153,7 +155,7 @@ function decide(option) {
   p.attempt.advance();
   p.state = option.good ? 'solved' : 'shown';
   if (option.good) count('puzzle');
-  p.text = `${option.good ? 'Yes' : 'No'}, ${puzzle.best} is right. In your game: ${puzzle.why ?? `${puzzle.played} was a ${puzzle.cls}.`}`;
+  p.text = `${option.good ? 'Yes' : 'No'}, ${puzzle.best} is right. ${inGame(puzzle)}`;
   show(mark(p.attempt.last.to, 'best'));
   $('puzzle-next')?.focus({ preventScroll: true });
 }
@@ -220,7 +222,7 @@ function finish(p) {
   if (p.puzzle.mine) store.set('mistakes', mistakes().map(m => m.id === p.puzzle.id ? { ...m, solved: true } : m));
   else markSeen(p.puzzle.id);
   if (mode === 'daily' && !queue) store.set('daily', [...new Set([...store.get('daily', []), dayNumber()])].slice(-400));
-  p.text = p.puzzle.mine ? `Yes, ${p.puzzle.best}. In the game you played ${p.puzzle.played}.` : !p.clean ? 'You got there after a wrong try.' : p.hinted ? mode === 'rated' ? 'Solved with a hint, so your rating stays the same.' : 'Solved with a hint.' : 'Right first time.';
+  p.text = p.puzzle.mine ? `Yes, ${p.puzzle.best} is right. ${inGame(p.puzzle)}` : !p.clean ? 'You got there after a wrong try.' : p.hinted ? mode === 'rated' ? 'Solved with a hint, so your rating stays the same.' : 'Solved with a hint.' : 'Right first time.';
 }
 
 function hint() {
@@ -243,6 +245,7 @@ async function solution() {
     show();
   }
   p.state = 'shown';
+  if (p.puzzle.mine) p.text = `The best move is ${p.puzzle.best}. ${inGame(p.puzzle)}`;
   show();
 }
 

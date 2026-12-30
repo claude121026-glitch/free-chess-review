@@ -1,7 +1,7 @@
 // Opening trainer rules without any screen code: walking through a line, and choosing Stockfish's replies.
 import { Chess } from '../vendor/chess.js';
 import { keyOf } from './lines.js';
-import { ERRORS, reviewGame } from './review.js';
+import { reviewGame } from './review.js';
 
 /** Weaker levels look at more moves and pick worse ones more often. `slack` is in hundredths of a pawn. */
 export const LEVELS = {
@@ -62,11 +62,8 @@ export function nextLine(lines, progress, notId) {
   return pool.reduce((a, b) => rank(b) < rank(a) || (rank(b) === rank(a) && (progress[b.id]?.t ?? 0) < (progress[a.id]?.t ?? 0)) ? b : a);
 }
 
-/** Label and comment for one move. Bad moves can have opening names too (Fool's Mate), so those are not called book moves. */
-export function labelMove(move, before, after, book) {
-  const plain = reviewGame([move], [before, after]).moves[0];
-  return ['inaccuracy', ...ERRORS].includes(plain.cls) ? plain : reviewGame([move], [before, after], book).moves[0];
-}
+/** Label and comment for one move. `owed` is what the captures before it left open. */
+export const labelMove = (move, before, after, book, owed = null) => reviewGame([move], [before, after], book, owed).moves[0];
 
 /** How a finished game ended for `side`: {title, result}. */
 export function ending(chess, side) {

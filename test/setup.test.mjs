@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Chess } from '../public/vendor/chess.js';
-import { openQuestions, passed, setup, tellSetup } from '../public/js/setup.js';
+import { openQuestions, setup, tellSetup } from '../public/js/setup.js';
 
 const line = (sans, fen) => { const c = fen ? new Chess(fen) : new Chess(); return sans.split(' ').map(s => c.move(s)); };
 
@@ -12,7 +12,8 @@ test('a piece left unprotected is traced to the move that left it', () => {
   assert.equal(s.start, 'loose');
   assert.deepEqual([s.at, s.no, s.by, s.moved, s.square], [0, 41, 'Rf7', true, 'f7']);
   assert.match(tellSetup(s, 'b'), /^Your rook went to f7 on move 41, where nothing protected it\. It stayed that way for 5 moves/);
-  assert.match(tellSetup(s, 'b', false), /^Black's rook went to f7/);
+  assert.match(tellSetup(s, 'b', 'w'), /^Black's rook went to f7/);
+  assert.match(tellSetup(s, 'b', null), /^Black's rook went to f7/);
 });
 
 test('moving a piece into a capture is told apart from allowing it', () => {
@@ -20,7 +21,8 @@ test('moving a piece into a capture is told apart from allowing it', () => {
   const s = setup(into, 8, ['d4c3', 'f3e5', 'd8d4'], idle);
   assert.deepEqual([s.start, s.piece, s.calm], ['walked', 'knight', true]);
   assert.match(tellSetup(s, 'w'), /^Nothing was threatened before this move\. Your knight went to c3/);
-  assert.equal(setup(into, 8, ['d4c3']).calm, false, 'without the engine check it claims nothing about before');
+  assert.equal(setup(into, 8, ['d4c3', 'f3e5', 'd8d4']).calm, false, 'without the engine check it claims nothing about before');
+  assert.equal(setup(into, 8, ['d4c3']), null, 'a line that stops there proves nothing');
 
   // b3 stops the b-pawn guarding c3.
   const guard = line('b3', '1nbq1rk1/r4ppp/p2p1b2/1ppB4/4P3/2N2N2/PPP2PPP/R2Q1RK1 w - - 2 12');
@@ -40,6 +42,5 @@ test('only moves that lose material are asked about, and never from check', () =
   const evals = [{ lines: [{ cp: 60, pv: ['f3e5'] }] }, { lines: [{ cp: -300, pv: ['d4c3', 'f3e5'] }] }];
   assert.deepEqual(openQuestions(moves, evals).map(q => [q.i, q.fen.split(' ')[1]]), [[0, 'b']]);
   assert.deepEqual(openQuestions(moves, [{ ...evals[0], idle: ['a7a6'] }, evals[1]]), [], 'once is enough');
-  assert.equal(passed('4k3/8/8/8/8/8/4r3/4K3 w - - 0 1'), null);
   assert.equal(setup(moves, 0, ['h7h6']), null, 'no piece lost, nothing to say');
 });

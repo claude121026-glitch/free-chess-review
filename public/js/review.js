@@ -1,6 +1,11 @@
-// Pure review logic: scores -> win chance -> accuracy, move labels and comments.
+// Pure review logic: scores -> winning chance -> accuracy and move labels.
 // Every score is from White's point of view: {cp} or {mate}.
+// The curve, the limits and the accuracy formula were checked against 70 games reviewed elsewhere, by players rated 300 to 2750.
 import { Chess } from '../vendor/chess.js';
+import { compare, materialOffered, nameOf, owedAt, play, threats } from './material.js';
+import { comment } from './explain.js';
+
+export { biggestThreat, materialOffered, threats } from './material.js';
 
 export const CLASSES = {
   brilliant:  { label: 'Brilliant',  glyph: '!!', text: 'is brilliant' },
@@ -9,6 +14,7 @@ export const CLASSES = {
   excellent:  { label: 'Excellent',  glyph: '✓',  text: 'is excellent' },
   good:       { label: 'Good',       glyph: '·',  text: 'is good' },
   book:       { label: 'Book',       glyph: '≡',  text: 'is a book move' },
+  forced:     { label: 'Forced',     glyph: '→',  text: 'was the only legal move' },
   inaccuracy: { label: 'Inaccuracy', glyph: '?!', text: 'is an inaccuracy' },
   mistake:    { label: 'Mistake',    glyph: '?',  text: 'is a mistake' },
   miss:       { label: 'Miss',       glyph: '✕',  text: 'is a missed chance' },
@@ -16,18 +22,28 @@ export const CLASSES = {
 };
 export const ERRORS = ['mistake', 'miss', 'blunder'];
 
-const VALUE = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 100 };
-const PIECE = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' };
 const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
 
 export const epd = fen => fen.split(' ').slice(0, 4).join(' ');
 export const toUci = m => m.from + m.to + (m.promotion || '');
 
-/** White's win chance (0-100), using lichess's published curve. */
+/**
+ * Engines count in pawns of different sizes. The limits below come from one that shows +4.4 where ours shows +3, so scores are converted first.
+ * [our engine's pawns, the same advantage there, chance to win at club level in %]; straight lines in between.
+ */
+const SCALE = [[0, 0, 50], [.5, .5, 53.8], [1, 1.13, 59.9], [1.5, 1.74, 66.4], [2, 2.5, 72.8], [2.5, 3.4, 78.2], [3, 4.36, 83.2], [3.5, 5.45, 88.6], [4, 6.7, 94.3],
+  [5, 8.4, 97.8], [6, 9.13, 98.7], [7, 9.57, 99.1], [8, 9.85, 99.3], [10, 10.6, 99.5], [15, 15, 100]];
+function convert(cp, column) {
+  const size = Math.min(Math.abs(cp) / 100, 15), k = Math.max(1, SCALE.findIndex(([p]) => p >= size)), a = SCALE[k - 1], b = SCALE[k];
+  return a[column] + (b[column] - a[column]) * (size - a[0]) / (b[0] - a[0]);
+}
+
+/** White's winning chance, 0-100. */
 export function winChance(score) {
-  if (score.over) return score.over === 'w' ? 100 : score.over === 'b' ? 0 : 50;
-  const cp = score.mate != null ? (score.mate > 0 ? 1000 : -1000) : clamp(score.cp, -1000, 1000);
-  return 50 + 50 * (2 / (1 + Math.exp(-0.00368208 * cp)) - 1);
+  if (score.over) return { w: 100, b: 0, d: 50 }[score.over];
+  if (score.mate != null) return score.mate > 0 ? 100 : 0;
+  const chance = convert(score.cp, 2);
+  return score.cp < 0 ? 100 - chance : chance;
 }
 
 export function formatScore(s) {
@@ -54,100 +70,47 @@ export function emptyEvals(fens) {
 
 export const topScore = ev => ev.over ? { over: ev.over } : ev.lines[0];
 
-// The public moves() writes out notation and a FEN for every move, about 20 times slower, and a review
-// needs thousands of these lists. chess.js is vendored, so its internal list is safe to use here.
-const captures = chess => chess._moves().filter(m => m.captured && (!m.promotion || m.promotion === 'q'));
-const nameOf = sq => 'abcdefgh'[sq & 15] + (8 - (sq >> 4));
-const numberOf = square => (8 - square[1]) * 16 + square.charCodeAt(0) - 97;
-
 /** All legal moves as from-to squares, the way the engine writes them. */
 export const legalMoves = fen => new Chess(fen)._moves().map(m => nameOf(m.from) + nameOf(m.to) + (m.promotion ?? ''));
 
-/** Net material the side to move wins by capturing on `to`. */
-function exchange(chess, to) {
-  const caps = captures(chess).filter(m => m.to === to);
-  if (!caps.length) return 0;
-  const m = caps.reduce((low, c) => VALUE[c.piece] < VALUE[low.piece] ? c : low);
-  chess._makeMove(m);
-  const gain = VALUE[m.captured] - exchange(chess, to);
-  chess._undoMove();
-  return Math.max(0, gain);
-}
+export const pvToSan = (fen, pv, max = 8) => play(fen, pv.slice(0, max)).map(m => m.san);
 
-/** Everything the side to move can win by capturing: [{square, piece, gain}]. */
-export function threats(fen) {
-  if (seen.has(fen)) return seen.get(fen);
-  const chess = new Chess(fen), targets = new Map();
-  for (const m of captures(chess)) targets.set(m.to, m.captured);
-  const found = [...targets].map(([to, piece]) => ({ square: nameOf(to), piece, gain: exchange(chess, to) }));
-  if (seen.size > 2000) seen.clear();
-  seen.set(fen, found);
-  return found;
-}
-const seen = new Map(); // a review is labelled twice, after the first look and after the deep one
+/* ---------- Accuracy ---------- */
 
-export const biggestThreat = fen => threats(fen).reduce((best, t) => t.gain > best.gain ? t : best, { gain: 0 });
+// Accuracy uses a smooth curve of its own. Every move starts at 100 points and pays for the chance it gives away; a bad one goes below zero.
+const STEEP = 0.23, PRICE = 900, WORST = -70;
+const smooth = score => score.over || score.mate != null ? winChance(score) / 100 : 1 / (1 + Math.exp(-STEEP * Math.sign(score.cp) * convert(score.cp, 1)));
 
-/** Material `move` newly offers, after what it captured. Pieces that already hung don't count. */
-export function materialOffered(move) {
-  const now = threats(move.after).filter(t => t.piece !== 'p' && t.gain >= 2);
-  if (!now.length) return 0;
-  const before = new Map();
-  if (!new Chess(move.before).inCheck()) {
-    const f = move.before.split(' ');
-    f[1] = f[1] === 'w' ? 'b' : 'w';
-    f[3] = '-';
-    for (const t of threats(f.join(' '))) if (t.square !== move.from) before.set(t.square, t.gain);
-  }
-  return Math.max(...now.map(t => t.gain - (before.get(t.square) ?? 0))) - (move.captured ? VALUE[move.captured] : 0);
-}
+/** Points for one move, 100 at best. `before` and `after` are the scores around it. */
+export const moveAccuracy = (before, after, color) => Math.max(WORST, 100 - PRICE * Math.max(0, (smooth(before) - smooth(after)) * (color === 'w' ? 1 : -1)));
 
-export function pvToSan(fen, pv, max = 8) {
-  const c = new Chess(fen), out = [];
-  for (const u of pv.slice(0, max)) {
-    try { out.push(c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] }).san); } catch { break; }
-  }
-  return out;
-}
-
-export const moveAccuracy = loss => clamp(103.1668 * Math.exp(-0.04354 * loss) - 3.1669, 0, 100);
-
-/** Label one move. Win values are for the player who moved, 0-100. */
-export function classify({ isBook, isBest, onlyMove, isMate, loss, before, after, second, sacrifice, recapture, prevLoss, beforePrev }) {
-  if (isBook) return 'book';
-  if (onlyMove || isMate) return 'best';
-  if ((isBest || loss <= 2) && sacrifice && after >= 45 && (second == null || second < 90)) return 'brilliant';
-  if (isBest && second != null && before - second >= 15 && !recapture) return 'great';
-  if (isBest) return 'best';
-  if (loss >= 10 && prevLoss >= 10 && after >= beforePrev - 5) return 'miss';
-  if (loss <= 2) return 'excellent';
-  if (loss <= 5) return 'good';
-  if (loss <= 10) return 'inaccuracy';
-  if (loss <= 20) return 'mistake';
-  return 'blunder';
-}
-
-const mean = a => a.reduce((s, x) => s + x, 0) / a.length;
-const stdev = a => { const m = mean(a); return Math.sqrt(mean(a.map(x => (x - m) ** 2))); };
-
-/** Accuracy per side: average of volatility-weighted mean and harmonic mean. `keep(i)` limits it to some moves. */
-export function gameAccuracy(wins, accs, firstTurn = 'w', keep = () => true) {
-  if (!accs.length) return { w: null, b: null };
-  const size = clamp(Math.round(accs.length / 10), 2, 8);
-  const weights = accs.map((_, i) => {
-    const start = Math.max(0, i + 2 - size);
-    return clamp(stdev(wins.slice(start, Math.max(start + size, i + 2))), 0.5, 12);
-  });
-  const side = parity => {
-    const idx = accs.map((_, i) => i).filter(i => i % 2 === parity && keep(i));
-    if (!idx.length) return null;
-    const total = idx.reduce((s, i) => s + weights[i], 0);
-    const weighted = idx.reduce((s, i) => s + accs[i] * weights[i], 0) / total;
-    const harmonic = idx.length / idx.reduce((s, i) => s + 1 / Math.max(accs[i], 1), 0);
-    return (weighted + harmonic) / 2;
+/** Accuracy per side: the average of its moves, never below 0. `keep(i)` limits it to some of them. */
+export function gameAccuracy(points, colors, keep = () => true) {
+  const side = color => {
+    const own = points.filter((_, i) => colors[i] === color && keep(i));
+    return own.length ? Math.max(0, own.reduce((s, x) => s + x, 0) / own.length) : null;
   };
-  const p = firstTurn === 'w' ? 0 : 1;
-  return { w: side(p), b: side(1 - p) };
+  return { w: side('w'), b: side('b') };
+}
+
+/* ---------- Labels ---------- */
+
+/** Label one move. Winning chances are for the player who moved, 0-100. */
+export function classify({ known, first, isBest, onlyMove, isMate, loss, before, after, second, sacrifice, easy, prevLoss = 0, costly = () => false, missed = () => false, careless = () => null }) {
+  if (onlyMove) return 'forced';
+  if (known && loss <= (first ? 10 : 5)) return 'book';
+  if (isMate) return 'best';
+  if ((isBest || loss <= 2) && sacrifice && after >= 45 && (second == null || second < 90)) return 'brilliant';
+  if (isBest && second != null && before - second >= 10 && before >= 33 && !easy()) return 'great';
+  if (isBest) return 'best';
+  if (loss <= 10) {
+    const plain = loss <= 2 ? 'excellent' : loss <= 5 ? 'good' : 'inaccuracy', found = careless();
+    return found === 'good' ? plain === 'inaccuracy' ? plain : found : found ?? plain;
+  }
+  if (loss > 20 && costly()) return 'blunder';
+  // The other side had just gone wrong and this gives the chance back, or it lets a won piece or a forced checkmate go.
+  if (prevLoss >= 10 && loss <= 2 * prevLoss && before >= 33 || missed()) return 'miss';
+  return 'mistake';
 }
 
 /** 'opening' | 'middlegame' | 'endgame' for each position, judged by pieces left and back ranks. */
@@ -163,95 +126,97 @@ export function phases(fens) {
   });
 }
 
+/** How far the mover's score falls with a move, in centipawns; Infinity when checkmate comes into it. */
+export function dropOf(move, evBefore, evAfter) {
+  const b = topScore(evBefore), a = topScore(evAfter);
+  return b.cp == null || a.cp == null ? Infinity : (b.cp - a.cp) * (move.color === 'w' ? 1 : -1);
+}
+
+/** What a move costs, lets go and wins beside the engine's first choice, as compare() gives it. `owed` is what the captures right before it left open. */
+export function ledger(move, evBefore, evAfter, owed = null) {
+  return compare(move.before, [toUci(move), ...(evAfter.lines?.[0]?.pv ?? [])], evBefore.lines[0].pv, owed, dropOf(move, evBefore, evAfter));
+}
+
 /** What went wrong with a move, judged by the engine's reply and its first choice: {kind, ...details}. */
-export function whatWentWrong(move, evBefore, evAfter) {
-  const sign = move.color === 'w' ? 1 : -1, b = topScore(evBefore), a = topScore(evAfter);
+export function whatWentWrong(move, evBefore, evAfter, owed = null) {
+  const was = mateFor(move, evBefore), now = mateFor(move, evAfter);
   if (evAfter.over === 'd') return { kind: 'draw' };
-  if (a.mate != null && a.mate * sign < 0 && !(b.mate != null && b.mate * sign < 0)) return { kind: 'mate', n: Math.abs(a.mate) };
-  if (b.mate != null && b.mate * sign > 0 && !(a.mate != null && a.mate * sign > 0)) return { kind: 'missedMate', n: Math.abs(b.mate) };
-  const reply = evAfter.lines?.[0]?.pv?.[0];
-  const [replySan] = reply ? pvToSan(move.after, [reply]) : [];
-  const threat = biggestThreat(move.after);
-  const taken = move.captured ? VALUE[move.captured] : 0, net = threat.gain - taken;
-  if (net >= 2 && reply?.slice(2, 4) === threat.square) return { kind: 'hung', replySan, piece: PIECE[threat.piece], square: threat.square };
-  const bestMove = evBefore.lines[0].pv[0], c = new Chess(move.before);
-  const bm = c.move({ from: bestMove.slice(0, 2), to: bestMove.slice(2, 4), promotion: bestMove[4] });
-  if (bm.captured && VALUE[bm.captured] - exchange(c, numberOf(bm.to)) - taken >= 2) return { kind: 'missed', piece: PIECE[bm.captured], square: bm.to };
-  return { kind: 'other', replySan };
+  if (now < 0 && was >= 0 || hurried(was, now)) return { kind: 'mate', n: -now };
+  if (was > 0 && now <= 0) return { kind: 'missedMate', n: was };
+  const { cost, chance, kept } = ledger(move, evBefore, evAfter, owed), taken = cost?.steps[cost.key]?.took;
+  if (cost?.net >= 2 && cost.key === 1) return { kind: 'hung', piece: taken.type, square: taken.on };
+  if (cost?.net >= 2 && (taken || cost.made.length)) return { kind: 'tactic' };
+  // Not taking back counts as missing something too.
+  return { kind: cost?.net >= 2 || chance?.net >= 2 + (kept?.net ?? 0) ? 'missed' : 'other' };
 }
 
-/** Material `color` has gained (or lost, below zero) once an engine line has been played out. */
-export function materialSwing(fen, pv, color) {
-  const c = new Chess(fen), gains = [0];
-  for (const u of pv.slice(0, 7)) {
-    let m;
-    try { m = c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] }); } catch { break; }
-    const won = (m.captured ? VALUE[m.captured] : 0) + (m.promotion ? VALUE[m.promotion] - 1 : 0);
-    gains.push(gains.at(-1) + (m.color === color ? won : -won));
-  }
-  // The line can stop halfway through an exchange, so trust the smaller of the last two counts.
-  const [a, b] = gains.slice(-2).concat(gains.length < 2 ? 0 : []);
-  return Math.sign(a) !== Math.sign(b) ? 0 : Math.sign(a) * Math.min(Math.abs(a), Math.abs(b));
+const SOON = 7; // half-moves within which material has to fall for a move to be a plain blunder
+
+/** Moves to checkmate for the side that plays `move`: 3 is its own mate in three, -3 the other side's; 0 when nobody has one. */
+const mateFor = (move, ev) => (topScore(ev).mate ?? 0) * (move.color === 'w' ? 1 : -1);
+/** Whether a side that was being mated anyway now goes much faster than it had to. */
+const hurried = (was, now) => was < 0 && now < 0 && now >= -2 && now - was >= 3;
+
+/** In a decided game the winning chance hardly moves. These things a person would point out anyway: a label, or null. */
+function careless(move, evBefore, evAfter, before, cost) {
+  const was = mateFor(move, evBefore), now = mateFor(move, evAfter);
+  if (was === 1) return 'miss'; // checkmate was there on the spot
+  if (was > 0 && now <= 0) return was <= 3 ? 'miss' : 'good';
+  if (now < 0 && was >= 0) return now >= -3 ? 'mistake' : 'good';
+  if (hurried(was, now)) return 'inaccuracy';
+  const drop = dropOf(move, evBefore, evAfter);
+  return before <= 15 && drop >= 200 && drop < Infinity && cost()?.net >= 2 && cost().k < SOON && !cost().made.length ? 'mistake' : null;
 }
 
-function comment({ cls, move, evBefore, evAfter, bestSan, opening }) {
-  const head = `${move.san} ${CLASSES[cls].text}.`;
-  if (evAfter.over === move.color) return `${move.san} is checkmate.`;
-  if (cls === 'book') return opening ? `${head} ${opening}.` : head;
-  if (cls === 'brilliant') return `${head} It gives up material and it works.`;
-  if (cls === 'great') return `${head} Nothing else comes close here.`;
-  if (cls === 'best') return head;
-  const best = bestSan ? ` ${bestSan} was best.` : '';
-  if (cls === 'excellent' || cls === 'good') return head + best;
+/** Taking back, or taking something that is simply free: not hard to find. */
+export const easyCapture = (move, prev) => !!move.captured && (!!prev?.captured && prev.to === move.to || threats(move.before).some(t => t.square === move.to && t.gain >= 1));
 
-  const w = whatWentWrong(move, evBefore, evAfter);
-  const why = {
-    draw: ' It ends the game in a draw.',
-    mate: ` It allows mate in ${w.n}.`,
-    missedMate: ` There was a mate in ${w.n}.`,
-    hung: ` ${w.replySan} wins material: your ${w.piece} on ${w.square} isn't safe.`,
-    missed: ` You could have won a ${w.piece} on ${w.square}.`,
-    other: w.replySan ? ` The strongest reply is ${w.replySan}.` : '',
-  }[w.kind];
-  return head + why + best;
+/** The number of moves from the start that are known opening play; the other side may have reached a known position by another road. */
+function bookEnd(moves, openings) {
+  for (let i = Math.min(moves.length, 40) - 1; i >= 0; i--) if (openings[epd(moves[i].after)] !== undefined) return i + 1;
+  return 0;
 }
 
 /**
  * @param moves verbose chess.js moves
  * @param evals moves.length + 1 evaluations: {lines:[{cp|mate, pv}]} or {over}
+ * @param before what the captures before the first of these moves left open, as owedAt() gives it
  */
-export function reviewGame(moves, evals, openings = {}) {
-  const wins = evals.map(e => winChance(topScore(e)));
-  const persp = (win, color) => color === 'w' ? win : 100 - win;
-  let inBook = true, opening = '', prevLoss = 0;
+export function reviewGame(moves, evals, openings = {}, before = null) {
+  const wins = evals.map(e => winChance(topScore(e))), known = bookEnd(moves, openings);
+  const persp = (win, color) => color === 'w' ? win : 100 - win, open = before;
+  let opening = '', prevLoss = 0;
   const out = moves.map((move, i) => {
     const me = move.color, evBefore = evals[i], evAfter = evals[i + 1];
     const best = evBefore.lines[0], bestUci = best.pv[0];
     const isBest = toUci(move) === bestUci;
     const before = persp(wins[i], me), after = persp(wins[i + 1], me);
     const loss = isBest ? 0 : Math.max(0, before - after);
-    const name = openings[epd(move.after)];
-    inBook = inBook && name !== undefined;
-    if (name) opening = name;
-    const second = evBefore.lines[1] ? persp(winChance(evBefore.lines[1]), me) : null;
-    const sacrifice = !evAfter.over && loss <= 2 && materialOffered(move) >= 2;
-    const prev = moves[i - 1];
+    opening = openings[epd(move.after)] || opening;
+    const second = evBefore.lines[1] ? persp(winChance(evBefore.lines[1]), me) : null, prev = moves[i - 1], owed = i ? owedAt(moves, i) : open;
+    let found;
+    const cost = () => (found ??= ledger(move, evBefore, evAfter, owed)).cost;
     const cls = classify({
-      isBook: inBook, isBest, isMate: evAfter.over === me, onlyMove: legalMoves(move.before).length === 1,
-      loss, before, after, second, sacrifice,
-      recapture: !!(prev?.captured && move.captured && prev.to === move.to),
-      prevLoss, beforePrev: i ? persp(wins[i - 1], me) : 50,
+      known: i < known, first: move.before.endsWith(' 1'), isBest, isMate: evAfter.over === me, onlyMove: legalMoves(move.before).length === 1,
+      loss, before, after, second, prevLoss,
+      sacrifice: !evAfter.over && loss <= 2 && materialOffered(move) >= 2,
+      easy: () => easyCapture(move, prev),
+      costly: () => !!evAfter.over || topScore(evAfter).mate != null || cost()?.k < SOON,
+      missed: () => ['missed', 'missedMate'].includes(whatWentWrong(move, evBefore, evAfter, owed).kind),
+      careless: () => careless(move, evBefore, evAfter, before, cost),
     });
+    const gift = prevLoss >= 10 && prev.san;
     prevLoss = loss;
-    const [bestSan] = pvToSan(move.before, [bestUci]);
+    const [bestSan] = pvToSan(move.before, [bestUci]), name = opening;
     return {
-      cls, loss, isBest, better: loss > 2 && cls !== 'book', accuracy: moveAccuracy(loss), bestUci, bestSan, opening,
-      comment: comment({ cls, move, evBefore, evAfter, bestSan: isBest ? '' : bestSan, opening }),
+      cls, loss, isBest, known: i < known, better: loss > 2 && cls !== 'book', accuracy: isBest ? 100 : moveAccuracy(topScore(evBefore), topScore(evAfter), me), bestUci, bestSan, opening, owed, gift,
+      // Written only when someone looks at the move.
+      comment: reader => comment({ cls, move, owed, gift, evBefore, evAfter, bestSan: isBest ? '' : bestSan, opening: name, win: [before, after] }, reader),
     };
   });
   const counts = { w: {}, b: {} };
   out.forEach((r, i) => { const c = counts[moves[i].color]; c[r.cls] = (c[r.cls] || 0) + 1; });
-  const accuracyOf = keep => gameAccuracy(wins, out.map(r => r.accuracy), moves[0]?.color, keep);
+  const colors = moves.map(m => m.color), accuracyOf = keep => gameAccuracy(out.map(r => r.accuracy), colors, keep);
   const at = phases(moves.map(m => m.before));
   return {
     moves: out, wins, counts, opening, accuracy: accuracyOf(),

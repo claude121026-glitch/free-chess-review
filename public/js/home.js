@@ -277,7 +277,7 @@ function drawSpot() {
 }
 
 export function drawGames() {
-  const reviewed = store.get('accuracy', {});
+  const reviewed = store.get('accuracy2', {});
   const account = $('filter-account').value, speed = $('filter-speed').value, result = $('filter-result').value;
   const shown = games.filter(g => (!account || g.account === accounts[account]) && (!speed || speedOf(g) === speed) && (!result || outcome(g) === result));
   $('games').replaceChildren(...shown.map(g => row(g, reviewed[g.id])));
