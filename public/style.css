@@ -54,6 +54,21 @@ h2 { font-size: 1.3rem; font-weight: 700; line-height: 1.2; letter-spacing: -.01
 #nav [aria-current] { background: var(--field); color: var(--on-field); }
 #nav button[aria-current]:hover { background: var(--field); color: var(--on-field); }
 
+/* Our pages elsewhere: at the foot of the rail, on the home page and under each finished review */
+.logo { width: 1.6rem; height: 1.6rem; flex: none; }
+#nav a { width: 100%; min-height: 3.1rem; display: grid; justify-items: center; align-content: center; gap: .15rem; border-radius: 8px; color: var(--muted); font-size: .82rem; font-weight: 550; line-height: 1.2; text-decoration: none; }
+#nav a:hover { color: var(--ink); background: var(--sunk); }
+#nav button + a { margin-top: auto; }
+@media (max-height: 540px) { #nav a { display: none; } }
+.follow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .7rem 1.5rem; background: var(--surface); border-radius: 10px; padding: .9rem 1rem; }
+.follow p { margin: 0; flex: 1 1 15rem; }
+.follow a { display: inline-flex; align-items: center; gap: .5rem; min-height: 2.6rem; padding: .3rem .9rem .3rem .7rem; border: 1px solid var(--line); border-radius: 8px; color: var(--ink); font-weight: 650; text-decoration: none; }
+.follow a:hover { border-color: var(--accent); }
+#home > .follow { margin: 0 clamp(1rem, 4vw, 4rem) 1.25rem; }
+#review .follow { background: var(--sunk); }
+.follow a { background: var(--surface); }
+#accuracy[hidden] ~ .follow { display: none; }
+
 /* Home */
 .hero { position: relative; background: var(--field); color: var(--on-field); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: clamp(1.5rem, 4vw, 4rem); align-items: center; padding: clamp(1.5rem, 3.5vw, 3rem) clamp(1rem, 4vw, 4rem); }
 /* Uses up most of the space above the heading, so the page moves down by a few pixels at most. */
@@ -418,7 +433,7 @@ progress::-moz-progress-bar { background: var(--mark); }
   :root { --rail: 0rem; --tabs: calc(3.75rem + env(safe-area-inset-bottom, 0px)); --wide: calc(100vw - 1rem - var(--bar, 0px)); --tall: max(100dvh - 15rem, 20rem); }
   body { padding-bottom: var(--tabs); }
   #nav { inset: auto 0 0 0; width: auto; height: var(--tabs); flex-direction: row; gap: .15rem; padding: .25rem .4rem calc(.25rem + env(safe-area-inset-bottom, 0px)); border-right: 0; border-top: 1px solid var(--line); }
-  .mark { display: none; }
+  .mark, #nav a { display: none; }
   #nav button { flex: 1; min-height: 3.2rem; padding: .1rem 0; }
   [data-screen=review] #nav { display: none; }
   body[data-screen=review] { padding-bottom: 0; }

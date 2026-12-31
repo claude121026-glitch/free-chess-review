@@ -66,6 +66,9 @@
   <symbol id="i-next" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
   <symbol id="i-end" viewBox="0 0 24 24"><path d="M18 5v14M6 5l8 7-8 7"/></symbol>
   <symbol id="i-flip" viewBox="0 0 24 24"><path d="M8 20V5M4 9l4-4 4 4M16 4v15M12 15l4 4 4-4"/></symbol>
+  <linearGradient id="ig" x1="0" y1="1" x2="1" y2="0"><stop stop-color="#fdb13f"/><stop offset=".45" stop-color="#e3245f"/><stop offset="1" stop-color="#8a3ac8"/></linearGradient>
+  <symbol id="i-instagram" viewBox="0 0 24 24"><rect x="1.5" y="1.5" width="21" height="21" rx="6" fill="url(#ig)"/><g fill="none" stroke="#fff" stroke-width="1.8"><rect x="5.4" y="5.4" width="13.2" height="13.2" rx="4"/><circle cx="12" cy="12" r="3.1"/></g><circle cx="15.8" cy="8.2" r="1.05" fill="#fff"/></symbol>
+  <symbol id="i-youtube" viewBox="0 0 24 24"><rect x="1" y="4" width="22" height="16" rx="4.6" fill="#f00"/><path d="M9.8 8.3v7.4l6.3-3.7z" fill="#fff"/></symbol>
 </svg>
 <nav id="nav" aria-label="Main">
   <img class="mark" src="icons/logo.svg" width="40" height="40" alt="">
@@ -74,6 +77,8 @@
   <button type="button" data-nav="puzzles"><svg class="i" aria-hidden="true"><use href="#i-puzzles"/></svg><span>Puzzles</span></button>
   <button type="button" data-nav="openings"><svg class="i" aria-hidden="true"><use href="#i-openings"/></svg><span>Openings</span></button>
   <button type="button" data-nav="analysis"><svg class="i" aria-hidden="true"><use href="#i-analysis"/></svg><span>Board</span></button>
+  <a href="https://www.instagram.com/rook_and_regret/" target="_blank" rel="noopener"><svg class="logo" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-instagram"/></svg><span>Instagram</span></a>
+  <a href="https://www.youtube.com/@rookandregret?sub_confirmation=1" target="_blank" rel="noopener"><svg class="logo" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-youtube"/></svg><span>YouTube</span></a>
 </nav>
 <dialog id="ask-share" tabindex="-1" aria-labelledby="ask-share-title">
   <form method="dialog">
@@ -186,6 +191,10 @@
     </details>
   </section>
   </div>
+  <div class="follow">
+    <p><b>Like chess?</b> Follow us on Instagram and subscribe on YouTube for short chess videos.</p>
+    <div class="row"><a href="https://www.instagram.com/rook_and_regret/" target="_blank" rel="noopener"><svg class="logo" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-instagram"/></svg>Follow</a><a href="https://www.youtube.com/@rookandregret?sub_confirmation=1" target="_blank" rel="noopener"><svg class="logo" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-youtube"/></svg>Subscribe</a></div>
+  </div>
   <footer>Engine: <a href="https://github.com/nmrugg/stockfish.js">Stockfish.js 19</a> (GPL-3.0). Puzzles from the <a href="https://database.lichess.org/#puzzles">Lichess open database</a>. Not affiliated with Chess.com or Lichess. <a href="https://github.com/claude121026-glitch/free-chess-review">Source code</a>. <a href="privacy.html">Privacy</a>.<span class="support" hidden> <a target="_blank" rel="noopener">Support this site</a></span></footer>
 </main>
 
@@ -228,6 +237,10 @@
       <div id="accuracy" hidden></div>
       <div id="next-step"></div>
       <div class="get-app" hidden></div>
+      <div class="follow">
+        <p><b>Did this review help?</b> Please follow us on Instagram and subscribe on YouTube. It helps us keep this free.</p>
+        <div class="row"><a href="https://www.instagram.com/rook_and_regret/" target="_blank" rel="noopener"><svg class="logo" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-instagram"/></svg>Follow</a><a href="https://www.youtube.com/@rookandregret?sub_confirmation=1" target="_blank" rel="noopener"><svg class="logo" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-youtube"/></svg>Subscribe</a></div>
+      </div>
       <table id="phases" hidden></table>
       <table id="counts" hidden></table>
     </div>
