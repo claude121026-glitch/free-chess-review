@@ -556,6 +556,8 @@ progress::-moz-progress-bar { background: var(--mark); }
 #pane-moves:not([hidden]) { display: flex; flex-direction: column; gap: .75rem; }
 #pane-summary > * + * { margin-top: 1rem; }
 #next-step p { margin: 0 0 .6rem; }
+#next-step .row + p { margin: .9rem 0 0; }
+#next-step p button { text-align: left; }
 #accuracy { margin-bottom: 0; }
 .game-phase .figures { margin: 0 0 .5rem; gap: .5rem 1.5rem; }
 .game-phase .figures strong { font-size: 1.6rem; }
@@ -591,6 +593,20 @@ progress::-moz-progress-bar { background: var(--mark); }
 [data-nav] { position: relative; }
 [data-nav].working::after { content: ''; position: absolute; left: 14%; bottom: 2px; width: 72%; height: 3px; border-radius: 2px; background: linear-gradient(90deg, var(--mark) calc(var(--part) * 100%), color-mix(in srgb, var(--muted) 40%, transparent) 0); }
 #report-fresh { margin: .75rem 0 .5rem; }
+#report-versus { gap: .5rem .75rem; margin: .25rem 0 .75rem; }
+#report-versus input { width: 14rem; max-width: 100%; }
+#report-met button { margin-right: .75rem; }
+.advice { margin: 0; padding: 0; list-style: none; counter-reset: n; }
+.advice li { display: grid; grid-template-columns: 2.2rem minmax(0, 1fr) auto; gap: .25rem .75rem; align-items: center; border-top: 1px solid var(--line); padding: .8rem 0; counter-increment: n; }
+.advice li::before { content: counter(n); font-size: 1.6rem; font-weight: 750; color: var(--muted); }
+.advice b, .advice span { display: block; }
+.advice span { max-width: 44rem; }
+.page .against { margin: 0 0 1.75rem; }
+.met-games { list-style: none; margin: 0; padding: 0; }
+.met-games li { display: grid; grid-template-columns: 2.5rem minmax(0, 1fr); gap: .75rem; align-items: center; padding: .35rem 0; }
+.met-games button { text-align: left; }
+.met-games small { display: block; color: var(--muted); font-size: .9rem; }
+@media (max-width: 640px) { .advice li { grid-template-columns: 1.6rem minmax(0, 1fr); } .advice li button { grid-column: 2; justify-self: start; } }
 .unstudied { max-width: 44rem; margin-bottom: 1.5rem; }
 
 /* Share my report */

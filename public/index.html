@@ -46,6 +46,7 @@
 <link rel="modulepreload" href="js/puzzles.js">
 <link rel="modulepreload" href="js/report.js">
 <link rel="modulepreload" href="js/report-core.js">
+<link rel="modulepreload" href="js/versus.js">
 <link rel="modulepreload" href="js/review.js">
 <link rel="modulepreload" href="js/records.js">
 <link rel="modulepreload" href="js/setup.js">
@@ -285,12 +286,20 @@
 <main id="report" class="page" hidden>
   <button type="button" id="report-back" class="back"><svg class="i" aria-hidden="true"><use href="#i-prev"/></svg>Back</button>
   <div class="row title-row">
-    <h1>My report</h1>
+    <h1 id="report-title">My report</h1>
     <div class="row"><select id="report-size" aria-label="How many games"></select>
     <select id="report-speed" aria-label="Time control">
       <option value="">All time controls</option><option value="rapid">Rapid</option><option value="blitz">Blitz</option><option value="bullet">Bullet</option><option value="daily">Daily</option>
     </select></div>
   </div>
+  <form id="report-versus" class="row">
+    <label for="report-foe">Against one player</label>
+    <input id="report-foe" list="report-foes" placeholder="Their username" autocomplete="off" autocapitalize="none" spellcheck="false">
+    <datalist id="report-foes"></datalist>
+    <button>Show</button>
+    <button type="button" id="report-all" class="link" hidden>Back to all opponents</button>
+  </form>
+  <p id="report-met" class="hint" hidden></p>
   <div id="report-progress">
     <div class="row title-row"><p id="report-status" role="status"></p><button type="button" id="report-stop" class="link" hidden>Stop</button></div>
     <progress id="report-bar" value="0" hidden></progress>

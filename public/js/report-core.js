@@ -139,6 +139,31 @@ export function summarise(studied) {
   };
 }
 
+/**
+ * What one opponent's games say: the score with each colour, the opening that goes worst, what the opponent does wrong
+ * most, and a few things to do about it, as {id, ...facts} for the screen to put in words. `leftOf(record)` gives the
+ * share of the clock that was still there at the end, or null.
+ */
+export function headToHead(studied, leftOf = () => null) {
+  const report = summarise(studied), few = 3;
+  const side = c => {
+    const list = studied.filter(g => g.mine === c), n = r => list.filter(g => g.result === r).length;
+    return { games: list.length, won: n('won'), drew: n('drew'), lost: n('lost'), score: list.length ? scoreOf(list) : null };
+  };
+  const sides = { w: side('w'), b: side('b') };
+  const often = report.openings.filter(o => o.games >= few), hard = [...often].sort((a, b) => a.score - b.score || b.games - a.games)[0];
+  const theirs = report.causes.filter(c => c.them && c.id !== 'other').sort((a, b) => b.them - a.them)[0];
+  const unused = studied.filter(g => g.result === 'lost').map(leftOf).filter(x => x != null).sort((a, b) => a - b), left = unused[unused.length >> 1];
+  const lost = report.thrown.filter(t => t.result === 'lost').length;
+  return { ...report, sides, advice: [
+    report.leak && report.leak.me >= 2 && { id: 'leak', cause: report.leak.id, times: report.leak.me },
+    unused.length >= few && left >= .4 && { id: 'rushed', games: unused.length, left: Math.round(100 * left) },
+    report.thrown.length >= 2 && { id: 'finish', times: report.thrown.length, lost, ahead: report.me.ahead },
+    hard && hard.score < 50 && { id: 'opening', name: hard.name, side: hard.side, games: hard.games, score: hard.score, after: hard.after },
+    theirs && theirs.them >= 2 && { id: 'theirs', cause: theirs.id, times: theirs.them },
+  ].filter(Boolean) };
+}
+
 /** Three short jobs for today, aimed at what costs the player most. `saved` is how many of their mistakes are left to fix. */
 export function planFor(report, saved) {
   const worst = report.leak;
@@ -157,6 +182,13 @@ export const ENDINGS = { pawn: 'King and pawns', rook: 'Rooks', minor: 'Knights 
 export function endingType(fen) {
   const p = fen.split(' ')[0];
   return /q/i.test(p) ? 'queen' : !/[nbr]/i.test(p) ? 'pawn' : !/[nb]/i.test(p) ? 'rook' : !/r/i.test(p) ? 'minor' : 'mixed';
+}
+
+/** The share of the starting time a player had left at the end of a game, or null when the PGN doesn't say. */
+export function clockLeft(pgn, side) {
+  const base = +(pgn.match(/\[TimeControl "(\d+)[+"]/)?.[1] ?? 0), clocks = [...pgn.matchAll(/%clk ([\d:.]+)/g)].map(m => m[1]);
+  const last = clocks.filter((_, i) => i % 2 === (side === 'w' ? 0 : 1)).at(-1);
+  return base && last ? Math.min(1, seconds(last) / base) : null;
 }
 
 const scoreOf = list => Math.round(100 * mean(list.map(g => ({ won: 1, drew: .5, lost: 0 })[g.result])));

@@ -96,3 +96,23 @@ test('a move with two comments keeps its clock', () => {
   assert.deepEqual(g.moves.map(m => m.san), ['e4', 'c5', 'Nf3']);
   assert.deepEqual(g.clocks, ['15:18', '15:19', null]);
 });
+
+test('Lichess is asked only for the games against one player', async () => {
+  const asked = [];
+  globalThis.fetch = async url => { asked.push(new URL(url)); return new Response(''); };
+  await SITES.lichess.games('me', 100, 'Foe');
+  await SITES.lichess.games('me');
+  assert.deepEqual(asked.map(u => u.searchParams.get('vs')), ['Foe', null]);
+});
+
+test('an aborted game has no winner', async () => {
+  fakeSite([1]);
+  const plain = globalThis.fetch;
+  globalThis.fetch = async url => {
+    const res = await plain(url);
+    if (!res.ok || url.endsWith('/archives')) return res;
+    const { games } = await res.json();
+    return Response.json({ games: games.map(g => ({ ...g, white: { ...g.white, result: 'aborted' }, black: { ...g.black, result: 'aborted' } })) });
+  };
+  assert.equal((await SITES.chesscom.games('someone')).games[0].result, '*');
+});

@@ -47,7 +47,7 @@ async function chessComGames(user) {
   const take = month => queue.push(...month.games.filter(g => g.rules === 'chess' && g.pgn).reverse().map(g => ({
     white: { name: g.white.username, rating: g.white.rating },
     black: { name: g.black.username, rating: g.black.rating },
-    result: g.white.result === 'win' ? '1-0' : DRAWS.includes(g.white.result) ? '½-½' : '0-1',
+    result: g.white.result === 'aborted' ? '*' : g.white.result === 'win' ? '1-0' : DRAWS.includes(g.white.result) ? '½-½' : '0-1',
     speed: g.time_class, date: new Date(g.end_time * 1000), pgn: g.pgn, id: g.url,
   })));
   let months = null; // the older months, once they are needed
@@ -78,10 +78,12 @@ async function chessComGames(user) {
   return { ...await more(), updated: started?.updated ?? null };
 }
 
-async function lichessGames(user, size = 30) {
+/** `versus` asks only for games against that player. Chess.com can't do that; its games are sorted out by the caller. */
+async function lichessGames(user, size = 30, versus = '') {
   const more = async until => {
     const q = new URLSearchParams({ max: size, pgnInJson: true, clocks: true, perfType: 'ultraBullet,bullet,blitz,rapid,classical,correspondence' });
     if (until) q.set('until', until);
+    if (versus) q.set('vs', versus);
     const res = await get(`https://lichess.org/api/games/user/${encodeURIComponent(user)}?${q}`, { headers: { Accept: 'application/x-ndjson' } }, 'Lichess');
     const raw = (await res.text()).trim().split('\n').filter(Boolean).map(l => JSON.parse(l));
     const side = p => ({ name: p.user?.name ?? (p.aiLevel ? `Stockfish level ${p.aiLevel}` : 'Anonymous'), rating: p.rating });

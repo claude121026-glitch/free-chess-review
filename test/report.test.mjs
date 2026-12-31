@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { parsePgn } from '../public/js/import.js';
 import { scanGame } from '../public/js/analysis.js';
 import { reviewGame, toUci } from '../public/js/review.js';
-import { doubtful, planFor, studyGame, summarise } from '../public/js/report-core.js';
+import { clockLeft, doubtful, headToHead, planFor, studyGame, summarise } from '../public/js/report-core.js';
 
 const PGN = `[White "me"]
 [Black "you"]
@@ -68,4 +68,23 @@ test('ways of losing material are counted for both sides and always have their e
   const g = studyGame(game, reviewGame(game.moves, evals), evals), r = summarise([g]);
   assert.deepEqual(r.starts.filter(s => s.me).map(s => [s.id, s.me, s.examples.length, s.examples[0].san]), [['walked', 1, 1, 'Qxf7+']]);
   assert.equal(r.starts.length, 4);
+});
+
+test('games against one player give a score per colour and advice', () => {
+  const slip = (cause, loss) => ({ i: 30, cause, loss, san: 'x', best: 'y' });
+  const one = (id, mine, result, mineSlips, theirSlips, ahead = null) => ({ id, mine, result, opening: mine === 'w' ? 'French Defense' : 'Italian Game', early: [], after: 40, clock: null, flagged: false,
+    me: { accuracy: 60, ahead, slips: mineSlips }, them: { accuracy: 70, ahead: null, slips: theirSlips } });
+  const r = headToHead([
+    one('a', 'w', 'lost', [slip('mate', 40)], [slip('hung', 20)], { won: false, last: 30 }), one('b', 'w', 'lost', [slip('mate', 30)], [slip('hung', 20)], { won: false, last: 30 }),
+    one('c', 'w', 'drew', [], []), one('d', 'b', 'won', [], [], { won: true, last: 40 })]);
+  assert.deepEqual(r.sides, { w: { games: 3, won: 0, drew: 1, lost: 2, score: 17 }, b: { games: 1, won: 1, drew: 0, lost: 0, score: 100 } });
+  assert.deepEqual(r.advice, [{ id: 'leak', cause: 'mate', times: 2 }, { id: 'finish', times: 2, lost: 2, ahead: 3 },
+    { id: 'opening', name: 'French Defense', side: 'w', games: 3, score: 17, after: 40 }, { id: 'theirs', cause: 'hung', times: 2 }]);
+  assert.deepEqual(headToHead(['a', 'b', 'c'].map(id => one(id, 'b', 'lost', [], [])), () => .6).advice[0], { id: 'rushed', games: 3, left: 60 });
+  assert.equal(clockLeft(PGN, 'w'), .08);
+  assert.equal(clockLeft(PGN, 'b'), .98);
+  assert.equal(clockLeft('1. e4 e5 *', 'w'), null);
+  const single = headToHead([one('d', 'b', 'won', [], [])]);
+  assert.deepEqual(single.advice, [], 'one clean game gives nothing to say');
+  assert.equal(single.sides.w.score, null);
 });

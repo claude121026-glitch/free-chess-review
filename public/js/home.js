@@ -186,7 +186,7 @@ async function peek() {
 
 
 /** Takes games from all feeds, newest first, until there are `count`: {batch, problems}. */
-async function takeNewest(from, count, { wanted = () => true, stale = () => false, most = Infinity, onCount } = {}) {
+async function takeNewest(from, count, { wanted = () => true, stale = () => false, enough = () => false, most = Infinity, onCount, onLook } = {}) {
   const problems = [], batch = [];
   const fill = async f => {
     while (!f.queue.length && f.more) {
@@ -199,7 +199,8 @@ async function takeNewest(from, count, { wanted = () => true, stale = () => fals
       } catch (e) { problems.push(e.message); f.more = null; }
     }
   };
-  for (let looked = 0; batch.length < count && looked < most; looked++) {
+  for (let looked = 0; batch.length < count && looked < most && !enough(); looked++) {
+    if (looked && looked % 100 === 0) onLook?.(looked, batch.length);
     await Promise.all(from.map(fill));
     if (stale()) return null;
     const newest = from.filter(f => f.queue.length).sort((a, b) => b.queue[0].date - a.queue[0].date)[0];
@@ -212,7 +213,16 @@ async function takeNewest(from, count, { wanted = () => true, stale = () => fals
 
 /** The latest games of every account for the report, optionally of one speed. */
 export const newestGames = (count, speed, onCount) => takeNewest(accounts.map(account => ({ account, queue: [], more: () => SITES[account.site].games(account.user, count > 30 ? 100 : 30) })),
-  count, { wanted: g => !speed || speedOf(g) === speed, most: Math.max(1000, count * 4), onCount });
+  count, { wanted: g => g.result !== '*' && (!speed || speedOf(g) === speed), most: Math.max(1000, count * 4), onCount });
+
+/** The latest games against one player, looking back as far as needed. `met` counts everyone else who comes by: name -> games. */
+export const gamesAgainst = (foe, count, speed, { onLook, enough, met }) => takeNewest(
+  accounts.map(account => ({ account, queue: [], more: () => SITES[account.site].games(account.user, 100, foe) })), count, {
+    onLook, enough, wanted: g => {
+      const name = foeOf(g);
+      met?.set(name, (met.get(name) ?? 0) + 1);
+      return g.result !== '*' && name.toLowerCase() === foe.toLowerCase() && (!speed || speedOf(g) === speed);
+    } });
 
 /** Takes the next 30 games across all accounts, newest first. */
 async function loadBatch(fresh = false) {
@@ -236,11 +246,12 @@ async function loadBatch(fresh = false) {
 
 const speedOf = g => ({ ultraBullet: 'bullet', classical: 'rapid', correspondence: 'daily' })[g.speed] ?? g.speed;
 export const isBlack = g => !!g.account && g.black.name.toLowerCase() === g.account.user.toLowerCase();
-const outcome = g => !g.account ? '' : g.result === '½-½' ? 'drew' : g.result === (isBlack(g) ? '0-1' : '1-0') ? 'won' : 'lost';
+export const foeOf = g => (isBlack(g) ? g.white : g.black).name;
+export const outcome = g => !g.account || g.result === '*' ? '' : g.result === '½-½' ? 'drew' : g.result === (isBlack(g) ? '0-1' : '1-0') ? 'won' : 'lost';
 
 const TILE = { won: 'W', lost: 'L', drew: 'D' }, SAID = { won: 'Won', lost: 'Lost', drew: 'Drawn' };
 function row(g, accuracy) {
-  const how = outcome(g), points = g.result.split('-');
+  const how = outcome(g), points = g.result === '*' ? [] : g.result.split('-');
   const who = (side, i) => el('span', { className: 'who' }, el('span', { className: `swatch ${side[0]}` }), el('b', { textContent: g[side].name }),
     g[side].rating ? el('span', { className: 'rating', textContent: g[side].rating }) : '',
     accuracy && el('span', { className: 'acc', title: 'Accuracy', textContent: accuracy[i].toFixed(1) }),

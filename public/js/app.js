@@ -559,11 +559,13 @@ function drawNextStep() {
   box.replaceChildren();
   if (!S.review || S.busy) return;
   const weak = S.weak.filter(e => !mine || e.c === mine);
-  if (!weak.length) return box.append(el('p', { textContent: 'No mistakes to fix in this game. Well played.' }));
+  const foe = mine && S.game.id && S.game[mine === 'w' ? 'black' : 'white'].name;
+  const versus = foe && el('p', {}, button(`What goes wrong for me against ${foe}?`, () => { closeGame(); replacing = true; push('report'); openReport('overview', foe); }, 'link'));
+  if (!weak.length) return box.append(el('p', { textContent: 'No mistakes to fix in this game. Well played.' }), versus || '');
   const worst = [...weak].sort((a, b) => b.loss - a.loss)[0];
   box.append(el('p', {}, 'The move that cost the most: ', button(`${worst.fen.split(' ')[5]}${worst.c === 'w' ? '.' : '…'} ${worst.san}`, () => go(worst.i + 1), 'link'), `, ${worst.loss} points of winning chance.`),
     el('div', { className: 'row' }, ...(mine ? [mine] : ['w', 'b']).map(c => [c, S.weak.filter(e => e.c === c)]).filter(([, l]) => l.length).map(([c, l]) =>
-      button(mine ? `Practise my mistakes (${l.length})` : `Practise ${c === 'w' ? 'White' : 'Black'}'s mistakes (${l.length})`, () => startRetry(c, l.map(e => e.i)), 'primary'))));
+      button(mine ? `Practise my mistakes (${l.length})` : `Practise ${c === 'w' ? 'White' : 'Black'}'s mistakes (${l.length})`, () => startRetry(c, l.map(e => e.i)), 'primary'))), versus || '');
 }
 
 const LISTED = ['brilliant', 'great', 'inaccuracy', ...ERRORS];

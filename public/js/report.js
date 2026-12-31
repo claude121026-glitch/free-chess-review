@@ -2,18 +2,19 @@
 import { scanGame } from './analysis.js';
 import { count } from './count.js';
 import { $, button, el, store } from './dom.js';
-import { isBlack, newestGames, toGame } from './home.js';
+import { foeOf as enemy, gamesAgainst, isBlack, newestGames, outcome, toGame } from './home.js';
 import { FREE_GAMES, SIZES, doneToday, isPremium, limits, openPremium, upsell } from './plan.js';
 import { collectMistakes, savedMistakes } from './puzzles.js';
-import { CAUSES, VERSION, byPhase, planFor, studyGame, summarise } from './report-core.js';
+import { CAUSES, VERSION, byPhase, clockLeft, headToHead, planFor, studyGame, summarise } from './report-core.js';
 import { keep, studiedGames } from './records.js';
 import { openingsTab, phaseTab, phaseTiles } from './study.js';
 import { reviewGame } from './review.js';
 import { STARTS, tellSetup } from './setup.js';
+import { advice, gamesList, sidesTable } from './versus.js';
 import { cardFor, shareReport } from './share.js';
 import { addTotals, shareTotals, sharesTotals } from './totals.js';
 
-const MIN = 5;    // games needed before patterns mean anything
+const MIN = 5;    // games needed before patterns mean anything; against one player every game counts
 const FEW = 10;   // new games that join a report without asking
 
 let app;            // {takePool, restPool, dropPool, reviewing, getBook, openGame, practise, theme, lines, playOut}
@@ -25,27 +26,37 @@ let loading = 0;
 let tab = 'overview';
 let shown = 0;      // games in the report on screen
 let book = {};
+let foe = '';       // the one opponent this report is about, or everyone
+let halt = false;  // the search for games against them was stopped
 
 const short = g => g.moves ? g : toGame(g);
 const find = id => games.find(g => g.id === id);
-const enemy = g => (isBlack(g) ? g.white : g.black).name;
+const least = () => foe ? 1 : MIN;
+const them = () => foe || 'your opponents';
+const Them = () => foe || 'Your opponents';
 const missing = () => games.filter(g => !known.has(g.id));
 const usable = () => games.map(g => known.get(g.id)).filter(r => r && !r.skip);
 
 /* ---------- Studying games ---------- */
 
-export async function openReport(name) {
+/** `against` is one opponent's username, '' for everyone, and left out to stay with the last choice. */
+export async function openReport(name, against) {
   const id = ++loading, count = limits().games, speed = $('report-speed').value;
   if (name) tab = name;
+  if (against != null) foe = against;
   drawSizes();
-  const key = JSON.stringify([count, speed, store.get('accounts', []).map(a => [a.site, a.user])]);
+  drawFoe();
+  const key = JSON.stringify([count, speed, foe.toLowerCase(), store.get('accounts', []).map(a => [a.site, a.user])]);
   if (run && listed.key !== key) stop();
   if (!run && (listed.key !== key || listed.problems.length || Date.now() - listed.at > 300000)) {
     $('report-tabs').hidden = $('report-fresh').hidden = true;
     $('report-body').replaceChildren();
     progress('Getting your games…');
-    const { batch, problems } = await newestGames(count, speed, n => { if (id === loading && count > 30) progress(`Getting your games: ${n} of ${count}`); });
+    const { batch, problems } = foe ? await search(id, count, speed)
+      : await newestGames(count, speed, n => { if (id === loading && count > 30) progress(`Getting your games: ${n} of ${count}`); });
     if (id !== loading) return;
+    if (foe && batch.length) foe = enemy(batch[0]); // with the player's own capitals
+    drawFoe();
     games = batch;
     listed = { key, at: Date.now(), problems };
   }
@@ -56,9 +67,36 @@ export async function openReport(name) {
   const left = missing().length;
   if (left && left <= FEW && left < games.length) study();
 }
+/** Finds the games against one player. Chess.com lists games by month only, so the first search can take a while. */
+async function search(id, count, speed) {
+  const met = new Map();
+  halt = false;
+  progress(`Looking for your games against ${foe}…`, 0);
+  const found = await gamesAgainst(foe, count, speed, { met, enough: () => halt || id !== loading,
+    onLook: (looked, n) => { if (id === loading) progress(`Looking for your games against ${foe}: ${n} found in your last ${looked}`, n / count); } });
+  if (id === loading) {
+    if (met.size > 1) remember(met);
+    if (halt) found.problems.push('The search was stopped, so older games are missing.');
+  }
+  return found;
+}
+/** The players met most, for the suggestions. Kept on this device only. */
+function remember(met) {
+  store.set('met', [...met].filter(([, n]) => n > 2).sort((a, b) => b[1] - a[1]).slice(0, 30));
+}
+function drawFoe() {
+  $('report-title').textContent = foe ? `You against ${foe}` : 'My report';
+  $('report-all').hidden = !foe;
+  $('report-foe').value = foe;
+  const met = store.get('met', []);
+  $('report-foes').replaceChildren(...met.map(([value]) => el('option', { value })));
+  $('report-met').hidden = !!foe || !met.length;
+  $('report-met').replaceChildren('Players you meet most: ', ...met.slice(0, 4).map(([name, n]) => button(`${name} (${n})`, () => openReport('overview', name), 'link')));
+}
 /** Studying goes on while the player does something else; only loading the list of games stops. */
 export function leaveReport() {
   loading++;
+  if (!run) progress('');
 }
 /** A review needs the engines now. The study starts its current game again afterwards. */
 export function makeWay() {
@@ -123,7 +161,7 @@ async function study() {
       if (r.stopped) return;
     }
     progress('');
-    if (todo.length) { count('report'); addTotals(found); }
+    if (todo.length) { count('report'); if (!foe) addTotals(found); } // one opponent's games say little about a level
   } catch (e) {
     if (r.stopped) return;
     app.dropPool();
@@ -137,7 +175,7 @@ async function study() {
 /** Newly studied games go into the report by themselves only while nobody can be reading it. */
 function offerFresh(last = false) {
   const more = usable().length - shown;
-  if (shown < MIN ? last || more + shown >= MIN : last && scrollY < 80) return draw();
+  if (shown < least() ? last || more + shown >= least() : last && scrollY < 80) return draw();
   $('report-fresh').hidden = !(more >= FEW || last && more);
   $('report-fresh').textContent = `Add ${plural(more, 'newly studied game')} to the report`;
 }
@@ -168,16 +206,18 @@ function draw() {
   $('report-fresh').hidden = true;
   box.replaceChildren();
   $('report-tabs').hidden = true;
+  if (!games.length && foe) return box.append(line(`No games against ${foe} were found. Check the spelling of the username${$('report-speed').value ? ', or choose all time controls' : ''}.`));
   if (!games.length) return box.append(line('No standard chess games found. Connect an account on the home page, or choose another time control.'));
   if (left && !run) {
     const pace = store.get('pace', 0), long = left > FEW && (pace ? ` This takes ${minutes(pace * left)}.` : ' This takes a few minutes for every 100 games, and longer on a phone.');
     box.append(el('div', { className: 'unstudied' }, line(`${records.length ? `${plural(left, 'game')} not studied yet.`
-      : `Stockfish will go through your last ${plural(games.length, 'game')} on this device and show what costs you the most. Each game is only studied once.`}${long
+      : `Stockfish will go through your ${games.length === 1 ? 'game' : `last ${games.length} games`}${foe ? ` against ${foe}` : ''} on this device and show what costs you the most. Each game is only studied once.`}${long
       ? `${long} It goes on while you use the rest of the site, as long as this page stays open. If you stop, it carries on from the same place next time.` : ''}`),
     row(button(records.length ? `Study ${left === 1 ? 'it' : `these ${left}`}` : 'Study my games', study, 'primary'))));
   }
-  if (records.length < MIN) {
-    if (!left) box.append(line(`A report needs at least ${MIN} games. You have ${records.length} here.`));
+  if (records.length < least()) {
+    if (!left && foe) box.append(line(`Your games against ${foe} are too short to learn from.`));
+    else if (!left) box.append(line(`A report needs at least ${MIN} games. You have ${records.length} here.`));
     return;
   }
   $('report-tabs').hidden = false;
@@ -185,20 +225,21 @@ function draw() {
   const ctx = { records, book, find: id => short(find(id)), open: e => app.openGame(short(find(e.game)), e.i + 1), app };
   if (tab === 'openings') return box.append(openingsTab(ctx));
   if (tab !== 'overview') return box.append(phaseTab(tab, ctx));
-  const report = summarise(records);
+  const report = foe ? headToHead(records, g => clockLeft(find(g.id).pgn, g.mine)) : summarise(records);
   const column = (...parts) => el('div', {}, ...parts.filter(Boolean));
   const leak = worst(report, records);
   leak.className = 'leak';
-  box.append(figures(report), phaseTiles(records, showTab), leak, el('div', { className: 'columns' },
-    column(today(report), causes(report), starts(report), clocks(report)),
-    column(winning(report), repeats(report), trend(records))), scope(report));
+  const go = { theme: app.theme, finish: () => replay(report.thrown[0]), openings: () => showTab('openings'), open: (g, i) => app.openGame(short(g), i) };
+  box.append(figures(report), foe ? advice(report, foe, go) : '', phaseTiles(records, showTab), leak, el('div', { className: 'columns' },
+    column(foe ? sidesTable(report) : today(report), causes(report), starts(report), clocks(report)),
+    column(winning(report), repeats(report), foe ? gamesList(games.map(g => ({ game: g, how: outcome(g), record: known.get(g.id) })), foe, go) : trend(records))), scope(report));
   for (const d of box.querySelectorAll('details')) d.open = opened.has(d.dataset.id);
 }
 
 function figures(r) {
   const figure = (label, value) => el('div', {}, el('strong', { textContent: value }), el('small', { textContent: label }));
   return el('div', { className: 'figures' }, figure('games', r.games), figure('won, drawn, lost', `${r.won}–${r.drew}–${r.lost}`),
-    figure('your accuracy', fixed(r.me.accuracy)), figure("opponents' accuracy", fixed(r.them.accuracy)));
+    figure('your accuracy', fixed(r.me.accuracy)), figure(`${foe || 'opponents'}${foe ? "'s" : "'"} accuracy`, fixed(r.them.accuracy)));
 }
 
 const practisable = examples => {
@@ -207,11 +248,11 @@ const practisable = examples => {
 };
 
 function worst(r, records) {
-  const share = button('Share my report', () => shareReport(cardFor(r, byPhase(records).all, { speed: $('report-speed').value, newest: r.games === games.length })));
+  const share = foe ? '' : button('Share my report', () => shareReport(cardFor(r, byPhase(records).all, { speed: $('report-speed').value, newest: r.games === games.length })));
   const top = r.leak;
   if (!top) return section('Your biggest leak', line('No big mistakes in these games. Well played.'), row(share));
   const ids = practisable(top.examples).slice(0, 10);
-  const compare = `Your opponents did it ${plural(top.them, 'time')}${top.extra > 0 ? '' : ', so they lose points the same way'}.`;
+  const compare = `${Them()} did it ${plural(top.them, 'time')}${top.extra > 0 ? '' : ', so they lose points the same way'}.`;
   return section('Your biggest leak', el('p', { className: 'headline', textContent: CAUSES[top.id].label }),
     line(`This happened ${plural(top.me, 'time')} in ${plural(r.games, 'game')}. ${compare} ${CAUSES[top.id].tip}`),
     row(ids.length ? button(`Practise ${ids.length === 1 ? 'this position' : `these ${ids.length} positions`}`, () => app.practise(ids), 'primary') : '',
@@ -234,10 +275,10 @@ function today(r) {
 function compared(rows, names, prefix = '') {
   const most = Math.max(1, ...rows.flatMap(c => [c.me, c.them]));
   const bar = (who, n) => el('span', { className: `bar ${who}` }, el('i', { style: `width:${n / most * 100}%` }), el('b', { textContent: n }));
-  return [el('p', { className: 'legend' }, el('span', { className: 'key me' }), 'You', el('span', { className: 'key them' }), 'Your opponents, in the same games'),
+  return [el('p', { className: 'legend' }, el('span', { className: 'key me' }), 'You', el('span', { className: 'key them' }), `${Them()}, in the same games`),
     ...rows.filter(c => c.me || c.them).map(c => {
       const d = el('details', { className: 'cause' }, el('summary', {}, el('span', { textContent: names[c.id].label }),
-        el('span', { className: 'bars', role: 'img', ariaLabel: `You ${c.me}, opponents ${c.them}` }, bar('me', c.me), bar('them', c.them))));
+        el('span', { className: 'bars', role: 'img', ariaLabel: `You ${c.me}, ${them()} ${c.them}` }, bar('me', c.me), bar('them', c.them))));
       d.dataset.id = prefix + c.id;
       d.append(c.me ? el('ul', { className: 'moments' }, ...c.examples.slice(0, 8).map(moment)) : line('Not once by you.', 'hint'));
       return d;
@@ -268,11 +309,11 @@ function replay(t) {
 function winning(r) {
   const most = limits().finish, finished = new Set(store.get('finished', []));
   const list = [...r.thrown].sort((a, b) => finished.has(a.game) - finished.has(b.game)), more = list.length - most;
-  return section('Winning positions', table(['', 'You', 'Opponents'], [['Clearly winning, and won', share(r.me.kept, r.me.ahead), share(r.them.kept, r.them.ahead)]]),
+  return section('Winning positions', table(['', 'You', foe || 'Opponents'], [['Clearly winning, and won', share(r.me.kept, r.me.ahead), share(r.them.kept, r.them.ahead)]]),
     list.length ? line('Games you were winning but did not win. Play them again from that moment, against Stockfish:') : line('You won every game where you were clearly ahead.', 'hint'),
     el('ul', { className: 'moments' }, ...list.slice(0, Math.min(most, 10)).map(t => {
       const g = find(t.game);
-      return el('li', {}, button(`Play on against ${enemy(g)}, ${moveNo(t.i)}`, () => replay(t), 'link'),
+      return el('li', {}, button(foe ? `${known.get(t.game).opening}, ${g.date.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}, ${moveNo(t.i)}` : `Play on against ${enemy(g)}, ${moveNo(t.i)}`, () => replay(t), 'link'),
         el('span', { className: finished.has(t.game) ? 'won' : 'hint', textContent: finished.has(t.game) ? '✓ Won since' : t.result === 'lost' ? 'you lost' : 'drawn' }));
     })),
     more > 0 && upsell(`${plural(more, 'more position')} like this with Premium.`));
@@ -311,8 +352,8 @@ function trend(records) {
     ['Games won', ...pair(r => `${Math.round(100 * r.won / r.games)}%`)]]));
 }
 
-const scope = r => el('div', { className: 'scope' }, !isPremium() ? upsell(`This covers your last ${r.games} games. Premium looks at the last 100 to 500, which shows habits more reliably.`)
-  : games.length < limits().games ? line(`You asked for ${limits().games} games. ${games.length} were found, and all of them are included.`, 'hint') : '',
+const scope = r => el('div', { className: 'scope' }, !isPremium() ? upsell(foe ? `This covers your last ${plural(r.games, 'game')} against ${foe}. Premium looks at up to 500.` : `This covers your last ${r.games} games. Premium looks at the last 100 to 500, which shows habits more reliably.`)
+  : games.length < limits().games ? line(foe ? `${plural(games.length, 'game')} against ${foe} found.` : `You asked for ${limits().games} games. ${games.length} were found, and all of them are included.`, 'hint') : '',
   line('The report uses a quicker look than a full analysis, so single moves can be judged a little differently there.', 'hint'));
 
 export function showTab(name) {
@@ -323,7 +364,17 @@ export function showTab(name) {
 
 export function initReport(actions) {
   app = actions;
-  $('report-stop').onclick = () => { stop(); draw(); };
+  $('report-stop').onclick = () => {
+    if (!run) { halt = true; return; } // still looking for games
+    stop();
+    draw();
+  };
+  $('report-versus').onsubmit = e => {
+    e.preventDefault();
+    const name = $('report-foe').value.trim().replace(/^@/, '');
+    if (name) openReport('overview', name);
+  };
+  $('report-all').onclick = () => openReport('overview', '');
   document.querySelectorAll('[data-report]').forEach(b => { b.onclick = () => showTab(b.dataset.report); });
   $('report-speed').onchange = () => openReport();
   $('report-fresh').onclick = draw;
